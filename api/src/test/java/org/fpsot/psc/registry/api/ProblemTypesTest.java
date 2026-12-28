@@ -32,5 +32,6 @@ class ProblemTypesTest {
         assertEquals("not-found", ProblemTypes.name("https://fpsot.org/problems/not-found"));
         assertEquals(null, ProblemTypes.name("https://example.org/problems/not-found"));
         assertEquals(null, ProblemTypes.name(null));
+        assertEquals(null, ProblemTypes.name("https://fpsot.org/problems/not-a-shared-type"));
     }
 }

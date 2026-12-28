@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.api;
 
+import java.util.Set;
+
 /**
  * The problem types that the registry REST API answers with: the shared types of the API specification (API-032).
  *
@@ -46,15 +48,21 @@ public final class ProblemTypes {
         return PREFIX + name;
     }
 
+    /** Every name of this class. */
+    private static final Set<String> NAMES = Set.of(MALFORMED_REQUEST, INVALID_PARAMETER, FORBIDDEN, NOT_FOUND,
+            CONFLICT, IDEMPOTENCY_KEY_IN_USE, VALIDATION_FAILED, IDEMPOTENCY_KEY_REUSED, INTERNAL_ERROR);
+
     /**
      * Returns the name of a shared type URI.
      *
      * @param uri the {@code type} member of a problem, or {@code null}
-     * @return the name after {@link #PREFIX}, or {@code null} when the URI is not a shared type
+     * @return one of the names of this class, or {@code null} when the URI is not one of the shared types
      */
     public static String name(String uri) {
-        return uri != null && uri.startsWith(PREFIX) && uri.length() > PREFIX.length()
-                ? uri.substring(PREFIX.length())
-                : null;
+        if (uri == null || !uri.startsWith(PREFIX)) {
+            return null;
+        }
+        String name = uri.substring(PREFIX.length());
+        return NAMES.contains(name) ? name : null;
     }
 }

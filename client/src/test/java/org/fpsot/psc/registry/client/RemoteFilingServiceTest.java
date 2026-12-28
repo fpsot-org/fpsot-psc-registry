@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
+import jakarta.ws.rs.ProcessingException;
 
 import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Retry;
@@ -30,6 +33,7 @@ import org.fpsot.psc.registry.api.FilingView;
 import org.fpsot.psc.registry.api.IdempotencyKey;
 import org.fpsot.psc.registry.api.Idempotent;
 import org.fpsot.psc.registry.api.ProblemMembers;
+import org.fpsot.psc.registry.api.ProblemTypes;
 import org.fpsot.psc.registry.api.RefusalReason;
 import org.fpsot.psc.registry.api.RegisterCode;
 import org.fpsot.psc.registry.api.RegistryProblemException;
@@ -199,6 +203,39 @@ class RemoteFilingServiceTest {
         assertEquals(500, e.status());
     }
 
+    @Test
+    void aTransportFailureIsUnavailable() {
+        ProcessingException refused = new ProcessingException("connection refused");
+        client.answerByThrowing(refused);
+        RegistryUnavailableException e = assertThrows(RegistryUnavailableException.class,
+                () -> service.chain(new RegisterCode("pleasure-craft-licenses")));
+        assertEquals(0, e.status());
+        assertSame(refused, e.getCause());
+    }
+
+    @Test
+    void aSubmissionWithoutAKeyOrARequestIsInvalidAndNeverSent() {
+        assertInstanceOf(SubmitResult.Invalid.class, service.submit(request(), null));
+        assertInstanceOf(SubmitResult.Invalid.class, service.submit(null, KEY));
+        assertTrue(client.calls.isEmpty());
+    }
+
+    @Test
+    void aBadArgumentIsNeverRetried() throws Exception {
+        for (Method port : FilingService.class.getMethods()) {
+            Retry retry = remote(port).getAnnotation(Retry.class);
+            if (retry != null) {
+                assertTrue(List.of(retry.abortOn()).containsAll(
+                        List.of(NullPointerException.class, IllegalArgumentException.class)), port.getName());
+            }
+        }
+    }
+
+    @Test
+    void theRestClientInterfaceIsPublic() {
+        assertTrue(java.lang.reflect.Modifier.isPublic(FilingClient.class.getModifiers()));
+    }
+
     // --- filing ---
 
     @Test
@@ -258,14 +295,13 @@ class RemoteFilingServiceTest {
         client.answer(FakeFilingClient.problem(409, "conflict", "already completed",
                 Map.of(ProblemMembers.REASON, "final-status")));
         assertEquals(RefusalReason.FINAL_STATUS, refusal(service.complete(new FilingId(FILING_ID), KEY, req)));
-        client.answer(FakeFilingClient.problem(404, "not-found", "destroyed",
-                Map.of(ProblemMembers.REASON, "final-status")));
-        assertEquals(RefusalReason.FINAL_STATUS, refusal(service.complete(new FilingId(FILING_ID), KEY, req)));
-        client.answer(FakeFilingClient.problem(409, "idempotency-key-in-use", "still running"));
+        client.answer(FakeFilingClient.problem(409, "idempotency-key-in-use", "still running",
+                Map.of(ProblemMembers.FIRST_FILING_ID, FILING_ID)));
         RegistryProblemException e = assertThrows(RegistryProblemException.class,
                 () -> service.complete(new FilingId(FILING_ID), KEY, req));
         assertEquals("idempotency-key-in-use", e.type());
         assertEquals(409, e.status());
+        assertEquals(Map.of(ProblemMembers.FIRST_FILING_ID, FILING_ID), e.members());
     }
 
     @Test
@@ -310,8 +346,10 @@ class RemoteFilingServiceTest {
     @Test
     void anUnknownRegisterIsAProblem() {
         client.answer(FakeFilingClient.problem(404, "not-found", "register x is not kept here"));
-        assertEquals(404, assertThrows(RegistryProblemException.class,
-                () -> service.chain(new RegisterCode("x"))).status());
+        RegistryProblemException e = assertThrows(RegistryProblemException.class,
+                () -> service.chain(new RegisterCode("x")));
+        assertEquals(404, e.status());
+        assertEquals(ProblemTypes.NOT_FOUND, e.type());
     }
 
     @Test

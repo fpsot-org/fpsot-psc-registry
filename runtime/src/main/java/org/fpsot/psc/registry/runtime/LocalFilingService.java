@@ -44,8 +44,11 @@ import org.fpsot.psc.registry.api.FilingService;
 import org.fpsot.psc.registry.api.FilingView;
 import org.fpsot.psc.registry.api.IdempotencyKey;
 import org.fpsot.psc.registry.api.PartyDirectory;
+import org.fpsot.psc.registry.api.ProblemMembers;
+import org.fpsot.psc.registry.api.ProblemTypes;
 import org.fpsot.psc.registry.api.RefusalReason;
 import org.fpsot.psc.registry.api.RegisterCode;
+import org.fpsot.psc.registry.api.RegistryProblemException;
 import org.fpsot.psc.registry.api.RegistryUnavailableException;
 import org.fpsot.psc.registry.api.Resource;
 import org.fpsot.psc.registry.api.Seal;
@@ -131,6 +134,9 @@ public class LocalFilingService implements FilingService {
 
     /** The operation name of a submission, for its idempotency key. */
     static final String SUBMIT = "submit";
+
+    private static final java.util.regex.Pattern FILING_ID = java.util.regex.Pattern
+            .compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
     /** The operation name of a completion. */
     static final String COMPLETE = "complete";
     /** The operation name of a withdrawal. */
@@ -335,7 +341,7 @@ public class LocalFilingService implements FilingService {
         RegisterDeclaration reg = catalog.register(filing.registerCode()).orElseThrow(
                 () -> new IllegalStateException("register " + filing.registerCode() + " is no longer kept"));
         if (!filings.reserve(new FilingStore.KeyRecord(COMPLETE, id, key.value(), digest, id, false, now))) {
-            throw new IdempotencyKeyInFlightException(id);
+            throw inFlight(id);
         }
         try {
             CompletionResult result = request.target() == ProcessingStatus.REJECTED
@@ -661,7 +667,7 @@ public class LocalFilingService implements FilingService {
                     "filing " + id + " cannot be withdrawn from " + filing.processingStatus().code());
         }
         if (!filings.reserve(new FilingStore.KeyRecord(WITHDRAW, id, key.value(), digest, id, false, now))) {
-            throw new IdempotencyKeyInFlightException(id);
+            throw inFlight(id);
         }
         try {
             Filing withdrawn = sealAndStore(sequenced(filing, ProcessingStatus.WITHDRAWN, now,
@@ -711,7 +717,8 @@ public class LocalFilingService implements FilingService {
 
     private RegisterDeclaration known(String code) {
         return catalog.register(code)
-                .orElseThrow(() -> new IllegalArgumentException("register " + code + " is not kept here"));
+                .orElseThrow(() -> new RegistryProblemException(404, ProblemTypes.NOT_FOUND,
+                        "register " + code + " is not kept here", List.of()));
     }
 
     private State state(RegisterDeclaration reg) {
@@ -764,7 +771,7 @@ public class LocalFilingService implements FilingService {
         }
         String id = UuidV7.of(now).toString();
         if (!filings.reserve(new FilingStore.KeyRecord(SEARCH, reg.code(), key.value(), digest, id, false, now))) {
-            throw new IdempotencyKeyInFlightException(reg.code());
+            throw inFlight(reg.code());
         }
         try {
             SearchRecord record = new SearchRecord(id, now, now, null, reg.code(), mode.code(), keys, now,
@@ -853,7 +860,7 @@ public class LocalFilingService implements FilingService {
                 .map(ChainEntry::filingId).findFirst().orElse(null);
         String id = UuidV7.of(now).toString();
         if (!filings.reserve(new FilingStore.KeyRecord(EXTRACT, reg.code(), key.value(), digest, id, false, now))) {
-            throw new IdempotencyKeyInFlightException(reg.code());
+            throw inFlight(reg.code());
         }
         try {
             Extract extract = new Extract(id, now, now, null, reg.code(), request.extractType(), request.subjects(),
@@ -940,12 +947,30 @@ public class LocalFilingService implements FilingService {
         return record;
     }
 
+    /** A request with the same key still runs: 409, as the remote mode answers (CAP-501, CAP-503). */
+    static RegistryProblemException inFlight(String firstId) {
+        return new RegistryProblemException(409, ProblemTypes.IDEMPOTENCY_KEY_IN_USE,
+                "a request with the same idempotency key is in flight, for " + firstId, List.of(), firstFiling(firstId));
+    }
+
+    /** The key was used with another request: 422, as the remote mode answers (CAP-501, CAP-503). */
+    static RegistryProblemException reused(String firstId) {
+        return new RegistryProblemException(422, ProblemTypes.IDEMPOTENCY_KEY_REUSED,
+                "the idempotency key was already used with another request, for " + firstId, List.of(),
+                firstFiling(firstId));
+    }
+
+    /** Names the first filing of a key; a search or an extract keys on its register, which is no filing. */
+    private static Map<String, String> firstFiling(String id) {
+        return FILING_ID.matcher(id).matches() ? Map.of(ProblemMembers.FIRST_FILING_ID, id) : Map.of();
+    }
+
     private static void checkReplay(FilingStore.KeyRecord seen, String digest) {
         if (!seen.done()) {
-            throw new IdempotencyKeyInFlightException(seen.targetId());
+            throw inFlight(seen.targetId());
         }
         if (!seen.digest().equals(digest)) {
-            throw new IdempotencyKeyReusedException(seen.targetId());
+            throw reused(seen.targetId());
         }
     }
 

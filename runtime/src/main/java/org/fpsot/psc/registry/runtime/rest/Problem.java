@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.runtime.rest;
 
 import java.net.URI;
+import java.util.Optional;
 
 import org.fpsot.psc.registry.api.ProblemTypes;
 
@@ -54,6 +55,21 @@ public enum Problem {
      */
     public int status() {
         return status;
+    }
+
+    /**
+     * Returns the problem type of a name of {@link ProblemTypes}.
+     *
+     * @param code the name, or {@code null}
+     * @return the type, or empty when the name is not a shared type of the registry
+     */
+    public static Optional<Problem> of(String code) {
+        for (Problem p : values()) {
+            if (p.code.equals(code)) {
+                return Optional.of(p);
+            }
+        }
+        return Optional.empty();
     }
 
     /**

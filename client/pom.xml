@@ -29,6 +29,12 @@
       <artifactId>fpsot-psc-registry-api</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- The client reads and writes the records of the model directly. -->
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-model</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- Quarkus runtime artifacts only, versions from the Quarkus BOM (CAP-502, CAP-503). -->
     <dependency>
       <groupId>io.quarkus</groupId>

@@ -13,9 +13,9 @@ import java.util.ResourceBundle;
 import jakarta.ws.rs.core.Response;
 
 import org.fpsot.psc.registry.api.ProblemMembers;
+import org.fpsot.psc.registry.api.ProblemTypes;
 import org.fpsot.psc.registry.api.RefusalReason;
-import org.fpsot.psc.registry.runtime.IdempotencyKeyInFlightException;
-import org.fpsot.psc.registry.runtime.IdempotencyKeyReusedException;
+import org.fpsot.psc.registry.api.RegistryProblemException;
 import org.junit.jupiter.api.Test;
 
 class ProblemMapperTest {
@@ -53,9 +53,22 @@ class ProblemMapperTest {
     }
 
     @Test
-    void theIdempotencyExceptionsMapTo422And409() {
-        assertEquals(422, ProblemMapper.toResponse(new IdempotencyKeyReusedException("x"), List.of()).getStatus());
-        assertEquals(409, ProblemMapper.toResponse(new IdempotencyKeyInFlightException("x"), List.of()).getStatus());
+    void aProblemOfThePortIsRenderedFromItsStatusTypeAndMembers() {
+        String id = "019a1b2c-3d4e-7f05-8a05-000000000502";
+        Response inUse = ProblemMapper.toResponse(new RegistryProblemException(409,
+                ProblemTypes.IDEMPOTENCY_KEY_IN_USE, "still running", List.of(),
+                Map.of(ProblemMembers.FIRST_FILING_ID, id)), List.of());
+        assertEquals(409, inUse.getStatus());
+        assertTrue(text(inUse).contains("\"type\":\"https://fpsot.org/problems/idempotency-key-in-use\""));
+        assertTrue(text(inUse).contains("\"firstFilingId\":\"" + id + "\""), text(inUse));
+        assertTrue(text(inUse).contains("\"detail\":\"still running\""), text(inUse));
+        Response reused = ProblemMapper.toResponse(new RegistryProblemException(422,
+                ProblemTypes.IDEMPOTENCY_KEY_REUSED, "another body", List.of()), List.of());
+        assertEquals(422, reused.getStatus());
+        Response unknown = ProblemMapper.toResponse(new RegistryProblemException(404, ProblemTypes.NOT_FOUND,
+                "register x is not kept here", List.of()), List.of(Locale.ENGLISH));
+        assertEquals(404, unknown.getStatus());
+        assertTrue(text(unknown).contains("\"title\":\"The resource does not exist\""), text(unknown));
         assertEquals(500, ProblemMapper.toResponse(new IllegalStateException("x"), List.of()).getStatus());
     }
 
@@ -83,18 +96,6 @@ class ProblemMapperTest {
         Response r = ProblemMapper.problem(Problem.CONFLICT, "filing x is already completed", List.of(),
                 Map.of(ProblemMembers.REASON, RefusalReason.FINAL_STATUS.code()), List.of(Locale.ENGLISH));
         assertTrue(text(r).contains("\"reason\":\"final-status\""), text(r));
-    }
-
-    @Test
-    void theIdempotencyExceptionsNameTheFirstFilingOnlyWhenTheyHaveOne() {
-        String id = "019a1b2c-3d4e-7f05-8a05-000000000502";
-        assertTrue(text(ProblemMapper.toResponse(new IdempotencyKeyReusedException(id), List.of()))
-                .contains("\"firstFilingId\":\"" + id + "\""));
-        assertTrue(text(ProblemMapper.toResponse(new IdempotencyKeyInFlightException(id), List.of()))
-                .contains("\"firstFilingId\":\"" + id + "\""));
-        String register = text(ProblemMapper.toResponse(new IdempotencyKeyInFlightException("pleasure-craft-licenses"),
-                List.of()));
-        assertTrue(!register.contains("firstFilingId"), register);
     }
 
     private record Body(String title) {

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +37,11 @@ class ProblemMembersTest {
         assertEquals(409, p.status());
         assertEquals("idempotency-key-in-use", p.type());
         assertEquals(List.of("a"), p.errors());
+        assertEquals("still running", p.detail());
+        assertEquals(Map.of(), p.members());
+        RegistryProblemException withMembers = new RegistryProblemException(409, "idempotency-key-in-use", "x",
+                List.of(), Map.of(ProblemMembers.FIRST_FILING_ID, "id-1"));
+        assertEquals(Map.of(ProblemMembers.FIRST_FILING_ID, "id-1"), withMembers.members());
         RegistryUnavailableException u = new RegistryUnavailableException(503, "down", null);
         assertEquals(503, u.status());
         assertEquals("down", u.getMessage());

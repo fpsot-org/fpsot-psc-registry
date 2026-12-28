@@ -12,6 +12,7 @@ import java.util.function.Supplier;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
+import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
@@ -60,7 +61,9 @@ import io.quarkus.arc.properties.IfBuildProperty;
  * breaker. Only the operations marked {@code @Idempotent(true)} are retried; a retried submission sends the same
  * idempotency key again, so the registry answers the first filing (CAP-503). A problem of the request, such as an
  * unknown register, is a {@link RegistryProblemException}; it is neither retried nor counted by the circuit breaker. A
- * failure of the registry is a {@link RegistryUnavailableException}.
+ * failure of the registry or of the transport is a {@link RegistryUnavailableException}. The exceptions of
+ * MicroProfile Fault Tolerance reach the caller unwrapped: a {@code TimeoutException} when a call outlasts its timeout,
+ * and a {@code CircuitBreakerOpenException} while the circuit is open.
  *
  * <p>
  * The assembly configures the client under the key {@code registry}:
@@ -98,10 +101,18 @@ public class RemoteFilingService implements FilingService {
 
     @Override
     @Timeout(value = CALL_TIMEOUT_SECONDS, unit = ChronoUnit.SECONDS)
-    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class })
+    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
+            NullPointerException.class })
     @Retry(maxRetries = 2, delay = 200, jitter = 100, abortOn = { RegistryProblemException.class,
-            IllegalArgumentException.class })
+            IllegalArgumentException.class, NullPointerException.class })
     public SubmitResult submit(FilingRequest request, IdempotencyKey key) {
+        // The same answers as the embedded service, before anything is sent.
+        if (key == null) {
+            return new SubmitResult.Invalid(List.of("the Idempotency-Key header is required (CAP-503)"));
+        }
+        if (request == null) {
+            return new SubmitResult.Invalid(List.of("a filing request is required"));
+        }
         Answer a = call(() -> client.submit(key.value(), ClientJson.write(request)));
         return switch (a.status()) {
             case 201 -> new SubmitResult.Accepted(a.read(Filing.class));
@@ -117,7 +128,8 @@ public class RemoteFilingService implements FilingService {
 
     @Override
     @Timeout(value = CALL_TIMEOUT_SECONDS, unit = ChronoUnit.SECONDS)
-    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class })
+    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
+            NullPointerException.class })
     public CompletionResult complete(FilingId filingId, IdempotencyKey key, CompletionRequest request) {
         Answer a = call(() -> client.complete(filingId.value(), key.value(), ClientJson.write(request)));
         if (a.status() == 200) {
@@ -135,7 +147,8 @@ public class RemoteFilingService implements FilingService {
 
     @Override
     @Timeout(value = CALL_TIMEOUT_SECONDS, unit = ChronoUnit.SECONDS)
-    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class })
+    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
+            NullPointerException.class })
     public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key, Actor actor) {
         Answer a = call(() -> client.withdraw(filingId.value(), key.value(), ClientJson.write(Map.of("actor", actor))));
         if (a.status() == 200) {
@@ -147,9 +160,10 @@ public class RemoteFilingService implements FilingService {
 
     @Override
     @Timeout(value = CALL_TIMEOUT_SECONDS, unit = ChronoUnit.SECONDS)
-    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class })
+    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
+            NullPointerException.class })
     @Retry(maxRetries = 2, delay = 200, jitter = 100, abortOn = { RegistryProblemException.class,
-            IllegalArgumentException.class })
+            IllegalArgumentException.class, NullPointerException.class })
     public Optional<FilingView> filing(FilingId filingId) {
         Answer a = call(() -> client.filing(filingId.value()));
         return switch (a.status()) {
@@ -163,9 +177,10 @@ public class RemoteFilingService implements FilingService {
 
     @Override
     @Timeout(value = CALL_TIMEOUT_SECONDS, unit = ChronoUnit.SECONDS)
-    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class })
+    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
+            NullPointerException.class })
     @Retry(maxRetries = 2, delay = 200, jitter = 100, abortOn = { RegistryProblemException.class,
-            IllegalArgumentException.class })
+            IllegalArgumentException.class, NullPointerException.class })
     public StateSnapshot snapshot(RegisterCode registerCode, Instant validAt, Instant recordedAt) {
         Answer a = call(() -> client.snapshot(registerCode.value(), iso(validAt), iso(recordedAt)));
         return a.status() == 200 ? a.read(StateSnapshot.class) : a.unexpected();
@@ -173,9 +188,10 @@ public class RemoteFilingService implements FilingService {
 
     @Override
     @Timeout(value = CALL_TIMEOUT_SECONDS, unit = ChronoUnit.SECONDS)
-    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class })
+    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
+            NullPointerException.class })
     @Retry(maxRetries = 2, delay = 200, jitter = 100, abortOn = { RegistryProblemException.class,
-            IllegalArgumentException.class })
+            IllegalArgumentException.class, NullPointerException.class })
     public List<ChainEntry> chain(RegisterCode registerCode) {
         Answer a = call(() -> client.chain(registerCode.value()));
         return a.status() == 200 ? List.copyOf(ClientJson.read(a.body(), CHAIN)) : a.unexpected();
@@ -183,7 +199,8 @@ public class RemoteFilingService implements FilingService {
 
     @Override
     @Timeout(value = CALL_TIMEOUT_SECONDS, unit = ChronoUnit.SECONDS)
-    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class })
+    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
+            NullPointerException.class })
     public SearchRecord search(SearchRequest request, IdempotencyKey key) {
         Map<String, Object> body = new LinkedHashMap<>();
         put(body, "mode", request.mode());
@@ -195,7 +212,8 @@ public class RemoteFilingService implements FilingService {
 
     @Override
     @Timeout(value = CALL_TIMEOUT_SECONDS, unit = ChronoUnit.SECONDS)
-    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class })
+    @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
+            NullPointerException.class })
     public Extract extract(ExtractRequest request, IdempotencyKey key) {
         Map<String, Object> body = new LinkedHashMap<>();
         put(body, "extractType", request.extractType());
@@ -231,6 +249,9 @@ public class RemoteFilingService implements FilingService {
         Response response;
         try {
             response = call.get();
+        } catch (ProcessingException e) {
+            // The transport failed: a refused connection, a reset, a read timeout of the client.
+            throw new RegistryUnavailableException(0, "the registry cannot be reached: " + e.getMessage(), e);
         } catch (WebApplicationException e) {
             response = e.getResponse();
             if (response == null) {
@@ -253,15 +274,47 @@ public class RemoteFilingService implements FilingService {
         }
     }
 
-    /** The status and the body of an answer, and the problem that it may hold. */
-    private record Answer(int status, byte[] body) {
+    /** The status and the body of an answer, and the problem that it may hold; the body is parsed once. */
+    private static final class Answer {
+
+        private final int status;
+        private final byte[] body;
+        private JsonNode tree;
+
+        Answer(int status, byte[] body) {
+            this.status = status;
+            this.body = body;
+        }
+
+        int status() {
+            return status;
+        }
+
+        byte[] body() {
+            return body;
+        }
 
         <T> T read(Class<T> type) {
             return ClientJson.read(body, type);
         }
 
         JsonNode tree() {
-            return ClientJson.tree(body);
+            if (tree == null) {
+                tree = ClientJson.tree(body);
+            }
+            return tree;
+        }
+
+        /** The structured members of the problem that the port defines: the reason and the first filing. */
+        Map<String, Object> members() {
+            Map<String, Object> members = new LinkedHashMap<>();
+            for (String name : List.of(ProblemMembers.REASON, ProblemMembers.FIRST_FILING_ID)) {
+                JsonNode value = tree().path(name);
+                if (value.isTextual()) {
+                    members.put(name, value.asText());
+                }
+            }
+            return members;
         }
 
         /** The name of the shared problem type, or {@code null}. */
@@ -324,7 +377,7 @@ public class RemoteFilingService implements FilingService {
                 throw new IllegalArgumentException(detail());
             }
             if (status >= 400) {
-                throw new RegistryProblemException(status, type(), detail(), errors());
+                throw new RegistryProblemException(status, type(), detail(), errors(), members());
             }
             throw new RegistryUnavailableException(status, "the registry answered an unexpected " + status, null);
         }

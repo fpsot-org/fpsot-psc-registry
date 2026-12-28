@@ -20,6 +20,7 @@ final class FakeFilingClient implements FilingClient {
     final List<Call> calls = new ArrayList<>();
     private Response next;
     private boolean throwIt;
+    private RuntimeException failure;
 
     static Response json(int status, byte[] body) {
         return Response.status(status).type(MediaType.APPLICATION_JSON_TYPE).entity(body).build();
@@ -47,6 +48,13 @@ final class FakeFilingClient implements FilingClient {
     FakeFilingClient answer(Response response) {
         this.next = response;
         this.throwIt = false;
+        this.failure = null;
+        return this;
+    }
+
+    /** Fails as the transport of the REST client does: a refused connection, a reset, a read timeout. */
+    FakeFilingClient answerByThrowing(RuntimeException failure) {
+        this.failure = failure;
         return this;
     }
 
@@ -54,11 +62,15 @@ final class FakeFilingClient implements FilingClient {
     FakeFilingClient answerByThrowing(Response response) {
         this.next = response;
         this.throwIt = true;
+        this.failure = null;
         return this;
     }
 
     private Response respond(String operation, List<String> values, String key, byte[] body) {
         calls.add(new Call(operation, values, key, body));
+        if (failure != null) {
+            throw failure;
+        }
         if (throwIt) {
             throw new WebApplicationException(next);
         }
