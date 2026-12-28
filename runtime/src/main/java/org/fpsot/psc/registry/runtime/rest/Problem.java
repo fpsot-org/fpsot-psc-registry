@@ -3,30 +3,32 @@ package org.fpsot.psc.registry.runtime.rest;
 
 import java.net.URI;
 
-/** The problem types that the registry REST API answers with: the shared types of API-032. */
+import org.fpsot.psc.registry.api.ProblemTypes;
+
+/** The problem types that the registry REST API answers with: the shared types of API-032 ({@link ProblemTypes}). */
 public enum Problem {
 
     /** The body or the syntax of the request is invalid. */
-    MALFORMED_REQUEST("malformed-request", 400),
+    MALFORMED_REQUEST(ProblemTypes.MALFORMED_REQUEST, 400),
     /** A query parameter or a header has a wrong value, or is missing. */
-    INVALID_PARAMETER("invalid-parameter", 400),
+    INVALID_PARAMETER(ProblemTypes.INVALID_PARAMETER, 400),
     /** The client may not do this. */
-    FORBIDDEN("forbidden", 403),
+    FORBIDDEN(ProblemTypes.FORBIDDEN, 403),
     /** The resource does not exist. */
-    NOT_FOUND("not-found", 404),
+    NOT_FOUND(ProblemTypes.NOT_FOUND, 404),
     /** The request conflicts with the current state of the resource. */
-    CONFLICT("conflict", 409),
+    CONFLICT(ProblemTypes.CONFLICT, 409),
     /** A request with the same idempotency key is still running. */
-    IDEMPOTENCY_KEY_IN_USE("idempotency-key-in-use", 409),
+    IDEMPOTENCY_KEY_IN_USE(ProblemTypes.IDEMPOTENCY_KEY_IN_USE, 409),
     /** One or more values in the body break a rule. */
-    VALIDATION_FAILED("validation-failed", 422),
+    VALIDATION_FAILED(ProblemTypes.VALIDATION_FAILED, 422),
     /** The idempotency key was already used for a different request. */
-    IDEMPOTENCY_KEY_REUSED("idempotency-key-reused", 422),
+    IDEMPOTENCY_KEY_REUSED(ProblemTypes.IDEMPOTENCY_KEY_REUSED, 422),
     /** The server failed. */
-    INTERNAL_ERROR("internal-error", 500);
+    INTERNAL_ERROR(ProblemTypes.INTERNAL_ERROR, 500);
 
     /** The prefix of every shared problem type (API-032). */
-    public static final String TYPE_PREFIX = "https://fpsot.org/problems/";
+    public static final String TYPE_PREFIX = ProblemTypes.PREFIX;
 
     private final String code;
     private final int status;
