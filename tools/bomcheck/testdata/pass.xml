@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.fpsot.psc.registry</groupId>
+  <artifactId>fpsot-psc-registry-bom</artifactId>
+  <version>1.2.0</version>
+  <packaging>pom</packaging>
+  <properties>
+    <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
+    <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
+    <quarkus.platform.version>3.40.2.1</quarkus.platform.version>
+  </properties>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>${quarkus.platform.group-id}</groupId>
+        <artifactId>${quarkus.platform.artifact-id}</artifactId>
+        <version>${quarkus.platform.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency><groupId>org.fpsot.psc.registry</groupId><artifactId>fpsot-psc-registry-model</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.fpsot.psc.registry</groupId><artifactId>fpsot-psc-registry-rules</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.fpsot.psc.registry</groupId><artifactId>fpsot-psc-registry-api</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.fpsot.psc.registry</groupId><artifactId>fpsot-psc-registry-runtime</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.fpsot.psc.registry</groupId><artifactId>fpsot-psc-registry-deployment</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>org.fpsot.psc.registry</groupId><artifactId>fpsot-psc-registry-client</artifactId><version>${project.version}</version></dependency>
+    </dependencies>
+  </dependencyManagement>
+</project>
