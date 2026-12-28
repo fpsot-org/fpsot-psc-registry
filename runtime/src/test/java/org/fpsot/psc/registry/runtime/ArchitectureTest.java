@@ -112,7 +112,6 @@ class ArchitectureTest {
         assertTrue(RUNTIME.get(StandInSealAndLog.class) != null);
     }
 
-    /** COD-204: constructor injection only. */
     /**
      * Native: Quarkus initializes the classes of an application at build time, so a static random generator would sit
      * in the image heap with a seed fixed by the build. Only {@link SecureRandoms}, initialized at run time, holds one.
@@ -123,6 +122,7 @@ class ArchitectureTest {
                 .allowEmptyShould(true).check(RUNTIME);
     }
 
+    /** COD-204: constructor injection only. */
     @Test
     void noFieldIsInjected() {
         noFields().should().beAnnotatedWith(Inject.class).check(RUNTIME);

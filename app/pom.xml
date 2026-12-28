@@ -274,10 +274,10 @@
         <quarkus.native.builder-image.pull>missing</quarkus.native.builder-image.pull>
         <!-- CAP-605: the executable runs on hardware the build does not know. -->
         <quarkus.native.march>compatibility</quarkus.native.march>
-        <!-- COD-209: memory and thread caps for shared build hosts; CAP-606: the build output JSON,
-             written next to native-image.args in the native-image source directory. -->
+        <!-- COD-209: memory and thread caps for shared build hosts. Quarkus already asks native-image for
+             the build output JSON of CAP-606: target/<app>-runner-build-output-stats.json. -->
         <quarkus.native.native-image-xmx>6g</quarkus.native.native-image-xmx>
-        <quarkus.native.additional-build-args>--parallelism=8,-J-XX:TieredStopAtLevel=1,-H:BuildOutputJSONFile=native-build-output.json</quarkus.native.additional-build-args>
+        <quarkus.native.additional-build-args>--parallelism=8,-J-XX:TieredStopAtLevel=1</quarkus.native.additional-build-args>
         <!-- CAP-607: the native image runs as the non-root user of the Quarkus native images. -->
         <quarkus.jib.user>1001</quarkus.jib.user>
       </properties>
