@@ -57,6 +57,8 @@ They are not part of the proof-of-concept demonstrations.
 - The Maven profile `it` is keyed on `skipITs`, so `-DskipITs=false` skips the fixtures.
 - The Sigstore bundles of CAP-700, a SHOULD. The release signs with PGP only.
 - The shared code release workflow of COD-804. The local release workflow gives SLSA Build Level 2, not 3.
+- A visibility gate on the snapshot and filing reads of a closed register; v0.1 gates the extract views only, under REG-012.
+- A problem body on the 401 and 403 answers of the security layer, under API-030.
 - A failing `dependency:analyze-only`: it only reports, since each Quarkus extension would need a declared list and an ignore list.
 - OpenSSF Scorecard, under COD-806.
 - The link check of the documentation. The docs job builds Antora with warnings as failures.

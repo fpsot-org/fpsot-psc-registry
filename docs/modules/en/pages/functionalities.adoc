@@ -43,6 +43,8 @@ A public view, a search and a certified extract each follow the visibility rules
 A view above the public one needs the consent of the authorization engine, or the extract answers 403.
 The default engine grants these views to a registrar and to the actors of its allow-list, under REG-012.
 A search and an extract are writes, because the register records them.
+The snapshot and the filing reads answer every authenticated caller, whatever the visibility of the register.
+This is a known limit of v0.1: the gate covers the extract views only.
 
 == Events
 

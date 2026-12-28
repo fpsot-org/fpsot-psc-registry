@@ -43,6 +43,8 @@ Une vue publique, une recherche et un extrait certifié suivent chacun les règl
 Une vue au-dessus de la vue publique exige l’accord du moteur d’autorisation, sinon l’extrait reçoit 403.
 Le moteur par défaut accorde ces vues à un registraire et aux acteurs de sa liste d’autorisation, selon REG-012.
 Une recherche et un extrait sont des écritures, car le registre les enregistre.
+La lecture de l’instantané et des dépôts répond à tout appelant authentifié, quelle que soit la visibilité du registre.
+C’est une limite connue de la v0.1 : le filtre couvre seulement les vues d’extrait.
 
 == Événements
 
