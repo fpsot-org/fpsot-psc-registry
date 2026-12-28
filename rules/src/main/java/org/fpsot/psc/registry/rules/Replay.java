@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.rules;
 
-import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -13,13 +13,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import org.fpsot.psc.registry.model.DestroyedRow;
 import org.fpsot.psc.registry.model.DomainPack;
 import org.fpsot.psc.registry.model.EntitlementClassDeclaration;
 import org.fpsot.psc.registry.model.Filing;
 import org.fpsot.psc.registry.model.FilingCategory;
 import org.fpsot.psc.registry.model.FilingChanges;
-import org.fpsot.psc.registry.model.HistoryRow;
 import org.fpsot.psc.registry.model.LifecycleTransition;
 import org.fpsot.psc.registry.model.ProcessingStatus;
 import org.fpsot.psc.registry.model.RestatedReference;
@@ -33,8 +31,8 @@ import org.fpsot.psc.registry.model.Tombstone;
  * <p>
  * The replay applies the changes that each filing states (REG-029) and never runs the rules of the register again. A
  * filing that is not {@code completed} changes nothing. A destruction replaces the filings it destroys by their
- * tombstones (REG-093 to REG-095), through {@link #destroy}. Each applied change goes to the {@link ProjectionWriter},
- * if one is given.
+ * tombstones (REG-093 to REG-095), through {@link #destroy}. A runtime persists the versions that
+ * {@link State#versions} computes.
  */
 public final class Replay {
 
@@ -43,29 +41,16 @@ public final class Replay {
 
     private final ZoneId zone;
     private final Map<String, List<String>> timeStates;
-    private final ProjectionWriter writer;
-
-    /**
-     * Creates a replay with no projection writer.
-     *
-     * @param pack the domain pack of the register, for the time state that ends a validity
-     * @param zone the time zone of the register, which turns an instant into a date
-     */
-    public Replay(DomainPack pack, ZoneId zone) {
-        this(pack, zone, ProjectionWriter.none());
-    }
 
     /**
      * Creates a replay.
      *
      * @param pack the domain pack of the register, for the time state that ends a validity
      * @param zone the time zone of the register, which turns an instant into a date
-     * @param writer the writer to notify of each applied change
      */
-    public Replay(DomainPack pack, ZoneId zone, ProjectionWriter writer) {
+    public Replay(DomainPack pack, ZoneId zone) {
         Objects.requireNonNull(pack, "pack");
         this.zone = Objects.requireNonNull(zone, "zone");
-        this.writer = Objects.requireNonNull(writer, "writer");
         Map<String, List<String>> states = new HashMap<>();
         for (EntitlementClassDeclaration c : pack.entitlementClasses()) {
             states.put(c.code(), c.transitions().stream().filter(t -> VALIDITY_ENDED.equals(t.scheduledEvent()))
@@ -106,8 +91,7 @@ public final class Replay {
      * Rebuilds a state from the filings a register holds and the tombstones of those it destroyed.
      *
      * <p>
-     * The filings and tombstones are applied together in order of sequence. Each tombstone notifies the writer of
-     * the rows it gives as destroyed.
+     * The filings and tombstones are applied together in order of sequence.
      *
      * @param filings the filings whose content the register holds
      * @param tombstones the tombstones of the destroyed filings
@@ -133,7 +117,6 @@ public final class Replay {
                 checkNew(state, i.tombstone().registerCode(), i.tombstone().filingId(), i.tombstone().sequence());
                 List<Tombstone> ts = new ArrayList<>(state.tombstones());
                 ts.add(i.tombstone());
-                notifyDestroyed(i.tombstone());
                 state = state.with(state.filings(), ts);
             }
         }
@@ -144,7 +127,8 @@ public final class Replay {
      * Applies one filing and returns the new state.
      *
      * <p>
-     * A filing that is not {@code completed} returns the same state. A destruction may only name filings that the
+     * A filing of the register that is not {@code completed} returns the same state. A destruction may only name filings that
+     * the
      * state already holds as tombstones; to destroy held content, use {@link #destroy}.
      *
      * @param state the state before the filing
@@ -159,6 +143,10 @@ public final class Replay {
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(filing, "filing");
         if (filing.processingStatus() != ProcessingStatus.COMPLETED) {
+            if (!state.registerCode().equals(filing.registerCode())) {
+                throw new IllegalArgumentException("filing " + filing.id() + " belongs to register "
+                        + filing.registerCode() + ", not " + state.registerCode());
+            }
             return state;
         }
         checkCompleted(filing);
@@ -173,7 +161,6 @@ public final class Replay {
                 }
             }
         }
-        notifyChanges(state, filing);
         List<Filing> fs = new ArrayList<>(state.filings());
         fs.add(filing);
         return state.with(fs, state.tombstones());
@@ -209,8 +196,9 @@ public final class Replay {
                 throw new IllegalArgumentException("tombstone " + t.filingId() + " is not of a held filing that "
                         + destruction.id() + " destroys");
             }
-            if (!destruction.id().equals(t.destroyedByFiling()) || t.sequence() != f.sequence()
-                    || !t.registerCode().equals(f.registerCode())) {
+            Tombstone want = tombstone(f, destruction.id(), t.commitment());
+            if (!destruction.id().equals(t.destroyedByFiling()) || !Arrays.equals(Canonical.bytes(want),
+                    Canonical.bytes(t))) {
                 throw new IllegalArgumentException("tombstone " + t.filingId() + " does not match the filing it "
                         + "replaces or the destruction " + destruction.id());
             }
@@ -225,10 +213,7 @@ public final class Replay {
         List<Filing> fs = new ArrayList<>(held.values());
         fs.removeIf(f -> given.containsKey(f.id()));
         List<Tombstone> ts = new ArrayList<>(state.tombstones());
-        for (Tombstone t : given.values()) {
-            ts.add(t);
-            notifyDestroyed(t);
-        }
+        ts.addAll(given.values());
         return apply(state.with(fs, ts), destruction);
     }
 
@@ -283,54 +268,5 @@ public final class Replay {
                         + t.filingId());
             }
         }
-    }
-
-    private void notifyChanges(State state, Filing filing) {
-        FilingChanges c = filing.changes();
-        if (c == null) {
-            return;
-        }
-        Instant at = filing.effectiveAt();
-        for (RowReference ref : c.ends()) {
-            writer.ended(ref.kind(), ref.entityId(), filing, at);
-        }
-        for (State.Opened o : State.opened(c.opens())) {
-            writer.opened(o.kind(), history(o, filing.id(), at), filing);
-        }
-        for (Restatement r : c.restates()) {
-            Instant from = effectiveAtOf(state, r.filingId(), filing.id());
-            for (State.Opened o : State.opened(r.opens())) {
-                writer.opened(o.kind(), history(o, r.filingId(), from), filing);
-            }
-        }
-    }
-
-    private static Instant effectiveAtOf(State state, String filingId, String by) {
-        for (Filing f : state.filings()) {
-            if (f.id().equals(filingId)) {
-                return f.effectiveAt();
-            }
-        }
-        for (Tombstone t : state.tombstones()) {
-            if (t.filingId().equals(filingId)) {
-                return t.effectiveAt();
-            }
-        }
-        throw new IllegalArgumentException("filing " + by + " restates filing " + filingId
-                + ", which the state does not hold");
-    }
-
-    private static HistoryRow history(State.Opened o, String createdBy, Instant from) {
-        Map<String, Object> slots = new HashMap<>();
-        slots.put("createdByFiling", createdBy);
-        slots.put("validFrom", from);
-        slots.put("endedByFiling", null);
-        slots.put("validTo", null);
-        return Canonical.withSlots(o.row(), slots);
-    }
-
-    private void notifyDestroyed(Tombstone t) {
-        t.opened().forEach(r -> writer.destroyed(new DestroyedRow(r.kind(), r.entityId(), t.filingId())));
-        t.restated().forEach(r -> writer.destroyed(new DestroyedRow(r.kind(), r.entityId(), r.filingId())));
     }
 }

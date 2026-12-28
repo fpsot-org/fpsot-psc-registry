@@ -173,6 +173,9 @@ class BitemporalQueryTest {
                 .state());
         assertEquals("expired", onlyEntitlement(state.snapshot(Instant.parse("2036-05-20T12:00:00Z"), recorded))
                 .state());
+        // 02:00 UTC on 2036-05-20 is still 2036-05-19 in the register zone: a UTC date would say expired.
+        assertEquals("active", onlyEntitlement(state.snapshot(Instant.parse("2036-05-20T02:00:00Z"), recorded))
+                .state());
     }
 
     @Test

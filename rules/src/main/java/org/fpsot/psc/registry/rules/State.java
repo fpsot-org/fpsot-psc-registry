@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -36,6 +37,12 @@ import org.fpsot.psc.registry.model.Tombstone;
  * A state is immutable: {@link Replay} returns a new state for each filing it applies. It keeps the filings and the
  * tombstones themselves, not a table of rows, so a snapshot at any record time sees the filings as they stood then.
  * Content that a destruction removed stays removed at every record time: its rows come out as destroyed rows.
+ *
+ * <p>
+ * A runtime keeps no projection of its own making. In the transaction that completes a filing, it rewrites its
+ * version tables and its destroyed-row table from {@link #versions(Instant)} at the latest record time. A query at an
+ * earlier record time goes through {@link #snapshot(Instant, Instant)}. The stored tables are a projection that the
+ * replay rebuilds; when they differ, the replay wins (REG-043).
  */
 public final class State {
 
@@ -102,35 +109,20 @@ public final class State {
     }
 
     /**
-     * Returns the state of the register as of an instant, as recorded at another (REG-040, REG-042).
+     * Returns every version of every row, as recorded at an instant (REG-040, REG-041).
      *
      * <p>
-     * The snapshot replays the filings and tombstones completed at or before {@code recordedAt}, in order of effective
+     * The replay takes the filings and tombstones completed at or before {@code recordedAt}, in order of effective
      * instant, then of sequence. A correction replaces the filing that it corrects, at the place of that filing; a
-     * restatement replaces the version that it restates. A version shows when {@code validFrom <= validAt < validTo},
-     * with no end when it has no {@code validTo}. A version that only destroyed content supports comes out as a
-     * destroyed row, with no value (REG-095). An entitlement whose validity ended by the date of {@code validAt} in the
-     * time zone of the register shows the time state that the pack gives the {@code validity-ended} event.
+     * restatement replaces the version that it restates. A version that only destroyed content supports has no row
+     * (REG-095). An entitlement holds no time state here, since that depends on the instant it is read at.
      *
-     * @param validAt the instant of the state
      * @param recordedAt the record time: what the register knew then
-     * @return the snapshot
+     * @return the versions, sorted by kind code, id and start
      */
-    public StateSnapshot snapshot(Instant validAt, Instant recordedAt) {
-        Objects.requireNonNull(validAt, "validAt");
+    public List<RowVersion> versions(Instant recordedAt) {
         Objects.requireNonNull(recordedAt, "recordedAt");
-        List<Source> known = new ArrayList<>();
-        for (Filing f : filings) {
-            if (!f.completedAt().isAfter(recordedAt)) {
-                known.add(Source.of(f));
-            }
-        }
-        for (Tombstone t : tombstones) {
-            if (!t.completedAt().isAfter(recordedAt)) {
-                known.add(Source.of(t));
-            }
-        }
-        known.sort(Comparator.comparingLong(Source::sequence));
+        List<Source> known = known(recordedAt);
 
         Map<String, Source> replaced = new HashMap<>();
         Map<Key, HistoryRow> restated = new HashMap<>();
@@ -183,48 +175,89 @@ public final class State {
                 versions.add(opened);
             }
         }
+        versions.sort(Comparator.comparing((Version v) -> v.kind.code()).thenComparing(v -> v.id)
+                .thenComparing(v -> v.validFrom));
+        List<RowVersion> out = new ArrayList<>();
+        for (Version v : versions) {
+            HistoryRow row = null;
+            if (v.row != null) {
+                Map<String, Object> slots = new HashMap<>();
+                slots.put("createdByFiling", v.createdByFiling);
+                slots.put("validFrom", v.validFrom);
+                slots.put("endedByFiling", v.endedByFiling);
+                slots.put("validTo", v.validTo);
+                if (v.row instanceof Entitlement) {
+                    slots.put("state", null);
+                }
+                row = Canonical.withSlots(v.row, slots);
+            }
+            out.add(new RowVersion(v.kind, v.id, row, v.createdByFiling, v.validFrom, v.endedByFiling, v.validTo));
+        }
+        return List.copyOf(out);
+    }
 
+    /**
+     * Returns the state of the register as of an instant, as recorded at another (REG-040, REG-042).
+     *
+     * <p>
+     * The snapshot keeps the {@linkplain #versions(Instant) versions} for which {@code validFrom <= validAt <
+     * validTo}, with no end when a version has no {@code validTo}. A version with no row comes out as a destroyed row,
+     * with no value (REG-095). An entitlement whose validity ended by the date of {@code validAt} in the time zone of
+     * the register shows the time state that the pack gives the {@code validity-ended} event.
+     *
+     * @param validAt the instant of the state
+     * @param recordedAt the record time: what the register knew then
+     * @return the snapshot
+     */
+    public StateSnapshot snapshot(Instant validAt, Instant recordedAt) {
+        Objects.requireNonNull(validAt, "validAt");
+        Objects.requireNonNull(recordedAt, "recordedAt");
         LocalDate day = LocalDate.ofInstant(validAt, zone);
         List<Asset> assets = new ArrayList<>();
         List<OwnerGroup> ownerGroups = new ArrayList<>();
         List<Entitlement> entitlements = new ArrayList<>();
         List<Encumbrance> encumbrances = new ArrayList<>();
         List<DestroyedRow> destroyed = new ArrayList<>();
-        versions.sort(Comparator.comparing((Version v) -> v.kind.code()).thenComparing(v -> v.id)
-                .thenComparing(v -> v.validFrom));
-        for (Version v : versions) {
-            if (v.validFrom.isAfter(validAt) || (v.validTo != null && !validAt.isBefore(v.validTo))) {
+        for (RowVersion v : versions(recordedAt)) {
+            if (v.validFrom().isAfter(validAt) || (v.validTo() != null && !validAt.isBefore(v.validTo()))) {
                 continue;
             }
-            if (v.row == null) {
-                destroyed.add(new DestroyedRow(v.kind, v.id, v.createdByFiling));
-                continue;
-            }
-            Map<String, Object> slots = new HashMap<>();
-            slots.put("createdByFiling", v.createdByFiling);
-            slots.put("validFrom", v.validFrom);
-            slots.put("endedByFiling", v.endedByFiling);
-            slots.put("validTo", v.validTo);
-            switch (v.row) {
-                case Asset a -> assets.add(Canonical.withSlots(a, slots));
-                case OwnerGroup g -> ownerGroups.add(Canonical.withSlots(g, slots));
-                case Entitlement n -> {
-                    slots.put("state", timeState(n, day));
-                    entitlements.add(Canonical.withSlots(n, slots));
-                }
-                case Encumbrance c -> encumbrances.add(Canonical.withSlots(c, slots));
-                default -> throw new IllegalStateException("not a row of the registry: " + v.row.getClass());
+            switch (v.row()) {
+                case null -> destroyed.add(new DestroyedRow(v.kind(), v.id(), v.createdByFiling()));
+                case Asset a -> assets.add(a);
+                case OwnerGroup g -> ownerGroups.add(g);
+                case Entitlement n -> entitlements.add(Canonical.withSlots(n,
+                        Collections.singletonMap("state", timeState(n, day))));
+                case Encumbrance c -> encumbrances.add(c);
+                default -> throw new IllegalStateException("not a row of the registry: " + v.row().getClass());
             }
         }
         long last = 0;
-        for (Source x : known) {
+        for (Source x : known(recordedAt)) {
             last = Math.max(last, x.sequence());
         }
         return new StateSnapshot(registerCode, validAt, recordedAt, last, assets, ownerGroups, entitlements,
                 encumbrances, destroyed);
     }
 
+    private List<Source> known(Instant recordedAt) {
+        List<Source> known = new ArrayList<>();
+        for (Filing f : filings) {
+            if (!f.completedAt().isAfter(recordedAt)) {
+                known.add(Source.of(f));
+            }
+        }
+        for (Tombstone t : tombstones) {
+            if (!t.completedAt().isAfter(recordedAt)) {
+                known.add(Source.of(t));
+            }
+        }
+        known.sort(Comparator.comparingLong(Source::sequence));
+        return known;
+    }
+
     private String timeState(Entitlement e, LocalDate day) {
+        // As the checker of the specification: the first validity-ended transition of the class, its from ignored.
         LocalDate end = e.validity().end();
         List<String> states = timeStates.getOrDefault(e.entitlementClass(), List.of());
         return end != null && !day.isBefore(end) && !states.isEmpty() ? states.get(0) : e.lifecycleState();
