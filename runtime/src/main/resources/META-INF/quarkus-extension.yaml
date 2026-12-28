@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# The descriptor of the runtime module of the registry capability (CAP-104). The
+# quarkus-extension-maven-plugin adds the generated fields, such as the capabilities, at build
+# time. It has no native field: native support is a Maven property of each module (CAP-603).
+name: FPSOT registry capability
+description: >-
+  A public-sector registry engine: filings, bitemporal rows, a sealed chain and a transparency
+  log, with the ports that a body plugs its own services into.
+metadata:
+  status: experimental
+  categories:
+    - business-automation
+  keywords:
+    - registry
+    - filing
+    - bitemporal
+    - public-sector
+  guide: https://fpsot.org/capability/
+  config:
+    - fpsot.registry.
+  requires-quarkus-core: "[3.40,)"

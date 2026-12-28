@@ -382,7 +382,18 @@
                   </ignores>
                 </banDynamicVersions>
                 <requireNoRepositories/>
-                <requireUpperBoundDeps/>
+                <requireUpperBoundDeps>
+                  <!-- The Quarkus BOM pins these below what some of its own artifacts declare, and
+                       CAP-300 forbids overriding a version that it manages. -->
+                  <excludes>
+                    <exclude>com.fasterxml.jackson.core:jackson-core</exclude>
+                    <exclude>com.fasterxml.jackson.core:jackson-databind</exclude>
+                    <exclude>com.fasterxml.jackson.dataformat:jackson-dataformat-yaml</exclude>
+                    <exclude>org.jctools:jctools-core</exclude>
+                    <exclude>org.jspecify:jspecify</exclude>
+                    <exclude>org.slf4j:slf4j-api</exclude>
+                  </excludes>
+                </requireUpperBoundDeps>
               </rules>
             </configuration>
           </execution>

@@ -42,3 +42,8 @@ The files under api/src/main/resources/org/fpsot/psc/registry/events/ are
 unchanged copies of registry/events/ of the FPSOT registry specification,
 https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0.
 License: Community-Spec-1.0, the license of that specification.
+
+runtime/src/main/resources/fpsot/registry/parties.json is an unchanged copy of
+examples/pleasure-craft/parties.json of the FPSOT registry specification,
+https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0. It holds synthetic
+parties only. License: Community-Spec-1.0, the license of that specification.

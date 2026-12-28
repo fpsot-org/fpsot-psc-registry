@@ -22,4 +22,171 @@
     <!-- CAP-603: native support since this release, declared in this POM and never inherited. -->
     <fpsot.native.since>0.1.0</fpsot.native.since>
   </properties>
+
+  <dependencies>
+    <!-- Runtime artifacts of Quarkus only (CAP-101); versions from the Quarkus BOM (CAP-300). -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-arc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-hibernate-orm</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-narayana-jta</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-flyway</artifactId>
+    </dependency>
+    <dependency>
+      <!-- CAP-401 fixes PostgreSQL, so the driver comes with the capability. -->
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-jdbc-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-flyway-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <!-- The bodies go through the canonical form of the rules module, so no JSON provider of
+           Quarkus REST is needed and the shared mapper of an assembly stays untouched. -->
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-rest</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-openapi</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-health</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-micrometer</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-model</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-rules</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+
+    <!-- Test: the fixtures of the model module, JUnit, the component container and ArchUnit. -->
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-model</artifactId>
+      <version>${project.version}</version>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-junit5-component</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <!-- The extension descriptor: the deployment artifact and the capability name (CAP-104, CAP-105). -->
+        <groupId>io.quarkus</groupId>
+        <artifactId>quarkus-extension-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>extension-descriptor</goal>
+            </goals>
+            <configuration>
+              <deployment>${project.groupId}:fpsot-psc-registry-deployment:${project.version}</deployment>
+              <capabilities>
+                <provides>org.fpsot.psc.registry</provides>
+              </capabilities>
+              <!-- Validated once the deployment module exists and declares its dependencies. -->
+              <skipExtensionValidation>true</skipExtensionValidation>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>io.quarkus</groupId>
+              <artifactId>quarkus-extension-processor</artifactId>
+              <version>${quarkus.version}</version>
+            </path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+      <plugin>
+        <!-- COD-201: a runtime module never depends on a deployment module. -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>ban-deployment-dependencies</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <!-- The component test container brings deployment artifacts in test scope only. -->
+                  <excludes>
+                    <exclude>*:*-deployment:*:*:compile</exclude>
+                    <exclude>*:*-deployment:*:*:runtime</exclude>
+                    <exclude>*:*-deployment:*:*:provided</exclude>
+                  </excludes>
+                  <message>A runtime module must not depend on a deployment module (COD-201).</message>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Automatic-Module-Name>org.fpsot.psc.registry.runtime</Automatic-Module-Name>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

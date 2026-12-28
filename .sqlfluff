@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# The sqlfluff configuration of the repository (COD-705): PostgreSQL, lines of at most 100.
+[sqlfluff]
+dialect = postgres
+max_line_length = 100
+
+[sqlfluff:rules:references.keywords]
+# Column names that the model or the Debezium outbox layout fixes, and that PostgreSQL allows.
+ignore_words = document,mode,operation,scope,sequence,type
