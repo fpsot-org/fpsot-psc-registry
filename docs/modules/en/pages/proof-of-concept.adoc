@@ -339,6 +339,7 @@ Its rows have the change `destroyed`, which the event schema allows and REG-102 
 The checker compares the rows with the opened and ended rows of the filing.
 With that event, the check failed.
 The test still checks each of the five events against its schema and its exact rows.
+
 [source,text]
 ----
 FAIL: examples/pleasure-craft/events/04-state-changed.json: data.rows must list the rows that the filing opened and ended (REG-102)

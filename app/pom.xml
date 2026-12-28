@@ -243,13 +243,14 @@
 
   <profiles>
     <profile>
-      <!-- The build of the integration tests, active unless -DskipITs is given: the test profile of
+      <!-- The build of the integration tests, active unless skipITs is true: the test profile of
            Quarkus adds the fixtures of the assembly and tags the image -test (CAP-308). A build with
            -DskipITs is a prod build without fixtures. -->
       <id>it</id>
       <activation>
         <property>
-          <name>!skipITs</name>
+          <name>skipITs</name>
+          <value>!true</value>
         </property>
       </activation>
       <properties>

@@ -41,6 +41,10 @@ import io.quarkus.runtime.StartupEvent;
  * business record for each. A
  * broker would replace the files in a deployment; the reference assembly keeps them so a test can read them. The relay
  * exists in embedded mode only, where the outbox is.
+ *
+ * <p>
+ * A row given up after {@link #ATTEMPTS} failed attempts is not retried before the next restart, and later rows may
+ * publish ahead of it.
  */
 @ApplicationScoped
 @IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
