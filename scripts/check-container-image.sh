@@ -3,7 +3,8 @@
 #
 # CAP-607 and CAP-308: checks a prod image of the reference assembly in Podman, then starts it
 # beside PostgreSQL. The image must carry the OCI labels, run as a user other than root, become
-# ready, and answer 404 on the fixture routes. Nothing is pushed anywhere.
+# ready, answer 404 on the fixture routes and refuse an anonymous call to the API. Nothing is
+# pushed anywhere.
 # Usage: check-container-image.sh IMAGE POSTGRES_IMAGE
 set -euo pipefail
 
@@ -72,3 +73,9 @@ for path in /registry/test/clock /registry/test/salts; do
 done
 echo "$image: the fixture routes answer 404"
 
+# REG-025: the prod build has no authentication mechanism, so the API refuses an anonymous call.
+code="$(curl -s -o /dev/null -w '%{http_code}' "http://$api/registry/v1/registers/pleasure-craft-licenses/chain")"
+case "$code" in
+  401 | 403) echo "$image: an anonymous call to the API answers $code" ;;
+  *) echo "an anonymous call to the API answered $code, not 401 or 403"; exit 1 ;;
+esac
