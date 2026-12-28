@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.runtime;
 
-import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.List;
 
@@ -36,8 +35,6 @@ import io.smallrye.common.annotation.Identifier;
 @Typed(StandInSealAndLog.class)
 public class StandInSealAndLog implements SealAndLog {
 
-    private static final SecureRandom RANDOM = new SecureRandom();
-
     private final FilingStore filings;
     private final ChainStore chain;
     private final RegistryCatalog catalog;
@@ -58,7 +55,7 @@ public class StandInSealAndLog implements SealAndLog {
         Filing filing = filings.find(filingId)
                 .orElseThrow(() -> new IllegalArgumentException("no filing " + filingId + " to seal"));
         byte[] salt = new byte[Seal.MIN_SALT_LENGTH];
-        RANDOM.nextBytes(salt);
+        SecureRandoms.RANDOM.nextBytes(salt);
         String commitment = Commitment.of(salt, canonical).hex();
         String shard = catalog.shard(filing.registerCode(), clock.now());
         long index = chain.appendLeaf(shard, commitment, filingId);

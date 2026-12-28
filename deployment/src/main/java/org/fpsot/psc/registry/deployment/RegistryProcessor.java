@@ -33,6 +33,7 @@ import io.quarkus.deployment.builditem.RunTimeConfigurationDefaultBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBundleBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourcePatternsBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.configuration.ConfigurationException;
 
@@ -79,6 +80,9 @@ public class RegistryProcessor {
     /** The packages whose records and enums are serialized or read reflectively. */
     private static final Set<String> SERIALIZED_PACKAGES = Set.of("org.fpsot.psc.registry.model",
             "org.fpsot.psc.registry.api", "org.fpsot.psc.registry.event");
+
+    /** The holder of the random generator of the runtime module, a package-private class. */
+    static final String SECURE_RANDOMS = "org.fpsot.psc.registry.runtime.SecureRandoms";
 
     private static final DotName FILING_SERVICE = DotName.createSimple(FilingService.class);
 
@@ -153,6 +157,20 @@ public class RegistryProcessor {
                         "fpsot/registry/parties.json", "org/fpsot/psc/registry/events/*.schema.json")
                 .build());
         bundles.produce(new NativeImageResourceBundleBuildItem("org.fpsot.psc.registry.runtime.rest.messages"));
+    }
+
+    /**
+     * Initializes the holder of the secure random generator at run time.
+     *
+     * <p>
+     * Quarkus initializes the classes of an application at build time, and native-image refuses a generator seeded
+     * by the build in the image heap. The holder is the only class of the runtime module that keeps one.
+     *
+     * @return the class to initialize when the executable starts
+     */
+    @BuildStep
+    RuntimeInitializedClassBuildItem initializeTheRandomGeneratorAtRunTime() {
+        return new RuntimeInitializedClassBuildItem(SECURE_RANDOMS);
     }
 
     /**

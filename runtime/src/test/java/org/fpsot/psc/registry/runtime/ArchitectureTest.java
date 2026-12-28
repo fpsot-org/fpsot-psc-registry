@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.runtime;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.constructors;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
@@ -26,6 +27,7 @@ import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaConstructor;
+import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -40,6 +42,14 @@ class ArchitectureTest {
     private static final JavaClasses RUNTIME = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("org.fpsot.psc.registry.runtime");
+
+    private static final DescribedPredicate<JavaField> RANDOM_GENERATOR = new DescribedPredicate<>(
+            "hold a random generator") {
+        @Override
+        public boolean test(JavaField f) {
+            return f.getRawType().isAssignableTo(java.util.Random.class);
+        }
+    };
 
     private static final DescribedPredicate<JavaClass> IMPLEMENTS_THE_PORT = new DescribedPredicate<>(
             "implement the port FilingService") {
@@ -103,6 +113,16 @@ class ArchitectureTest {
     }
 
     /** COD-204: constructor injection only. */
+    /**
+     * Native: Quarkus initializes the classes of an application at build time, so a static random generator would sit
+     * in the image heap with a seed fixed by the build. Only {@link SecureRandoms}, initialized at run time, holds one.
+     */
+    @Test
+    void onlyTheRunTimeHolderKeepsAStaticRandomGenerator() {
+        fields().that().areStatic().and(RANDOM_GENERATOR).should().beDeclaredIn(SecureRandoms.class)
+                .allowEmptyShould(true).check(RUNTIME);
+    }
+
     @Test
     void noFieldIsInjected() {
         noFields().should().beAnnotatedWith(Inject.class).check(RUNTIME);

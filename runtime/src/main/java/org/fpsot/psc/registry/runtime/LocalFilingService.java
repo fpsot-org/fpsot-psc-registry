@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -153,7 +152,6 @@ public class LocalFilingService implements FilingService {
     static final String GRANTED = "granted";
 
     private static final Logger LOG = Logger.getLogger(LocalFilingService.class);
-    private static final SecureRandom RANDOM = new SecureRandom();
     private static final HexFormat HEX = HexFormat.of();
     private static final List<NormalizationStep> DEFAULT_NORMALIZATION = List.of(NormalizationStep.UPPER_CASE,
             NormalizationStep.REMOVE_SPACES, NormalizationStep.REMOVE_HYPHENS);
@@ -880,7 +878,7 @@ public class LocalFilingService implements FilingService {
                     request.view(), request.accessPolicy(), validAt, recordedAt, lastSequence, lastFilingId, fields,
                     List.copyOf(omissions.values()), now);
             byte[] salt = new byte[Seal.MIN_SALT_LENGTH];
-            RANDOM.nextBytes(salt);
+            SecureRandoms.RANDOM.nextBytes(salt);
             records.saveExtract(extract, salt, Commitment.of(salt, Canonical.bytes(extract)).hex());
             filings.finish(EXTRACT, reg.code(), key.value(), id, now);
             return extract;
