@@ -7,13 +7,15 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Properties;
 
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
 /**
- * Starts one PostgreSQL 18 for the two capabilities of the assembly, so both datasources share one database
+ * Starts one PostgreSQL, 18 unless {@code fpsot.test.postgres.image} names another, for the two capabilities of the assembly,
+ * so both datasources share one database
  * (demonstration 4), and sets the fixed clock of the register (TST-029).
  *
  * <p>
@@ -21,6 +23,12 @@ import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
  * to the run-time configuration of the launched application.
  */
 public class PostgresResource implements QuarkusTestResourceLifecycleManager {
+
+    /** The system property that names the PostgreSQL image of the tests, such as {@code postgres:17} (TST-014). */
+    public static final String IMAGE_PROPERTY = "fpsot.test.postgres.image";
+
+    /** The PostgreSQL image of the tests when {@link #IMAGE_PROPERTY} is absent or blank. */
+    public static final String DEFAULT_IMAGE = "postgres:18";
 
     /** The instant at which the clock of each run starts. */
     public static final String CLOCK_START = "2026-05-04T14:00:00Z";
@@ -38,7 +46,7 @@ public class PostgresResource implements QuarkusTestResourceLifecycleManager {
 
     @Override
     public Map<String, String> start() {
-        db = new PostgreSQLContainer("postgres:18").withDatabaseName("city").withUsername("registry")
+        db = new PostgreSQLContainer(postgresImage(System.getProperties())).withDatabaseName("city").withUsername("registry")
                 .withPassword("registry");
         db.start();
         current = db;
@@ -66,6 +74,17 @@ public class PostgresResource implements QuarkusTestResourceLifecycleManager {
         if (db != null) {
             db.stop();
         }
+    }
+
+    /**
+     * Returns the PostgreSQL image that a set of properties names.
+     *
+     * @param properties the system properties, or a copy of them
+     * @return the value of {@link #IMAGE_PROPERTY}, or {@link #DEFAULT_IMAGE} when it is absent or blank
+     */
+    static String postgresImage(Properties properties) {
+        String image = properties.getProperty(IMAGE_PROPERTY, "").strip();
+        return image.isEmpty() ? DEFAULT_IMAGE : image;
     }
 
     /**

@@ -106,7 +106,8 @@ public class RegistryServerResource implements QuarkusTestResourceLifecycleManag
             throw new IllegalStateException(problem + " (-Dfpsot.app.allow-missing-image=true skips remote mode)");
         }
         network = Network.newNetwork();
-        db = new PostgreSQLContainer("postgres:18").withDatabaseName("city").withUsername("registry")
+        db = new PostgreSQLContainer(PostgresResource.postgresImage(System.getProperties())).withDatabaseName("city")
+                .withUsername("registry")
                 .withPassword("registry").withNetwork(network).withNetworkAliases("db");
         db.start();
         String jdbc = "jdbc:postgresql://db:5432/city";

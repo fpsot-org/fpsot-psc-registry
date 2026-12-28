@@ -29,6 +29,8 @@
     <fpsot.registry.mode>embedded</fpsot.registry.mode>
     <!-- true lets the tests of remote mode skip when the image of the embedded build is absent or stale. -->
     <fpsot.app.allow-missing-image>false</fpsot.app.allow-missing-image>
+    <!-- The PostgreSQL image of the integration tests; the db-matrix job of CI passes another (TST-014). -->
+    <fpsot.test.postgres.image>postgres:18</fpsot.test.postgres.image>
   </properties>
 
   <dependencyManagement>
@@ -235,6 +237,7 @@
             <fpsot.app.image>localhost/fpsot-org/fpsot-psc-registry-app:${project.version}-test</fpsot.app.image>
             <fpsot.app.allow-missing-image>${fpsot.app.allow-missing-image}</fpsot.app.allow-missing-image>
             <fpsot.app.image-id-file>${project.build.directory}/jib-image.id</fpsot.app.image-id-file>
+            <fpsot.test.postgres.image>${fpsot.test.postgres.image}</fpsot.test.postgres.image>
           </systemPropertyVariables>
         </configuration>
       </plugin>
