@@ -48,11 +48,12 @@ We announce the end of support for a major version at least 6 months ahead.
 
 ### Verify a release
 
-Each release on Maven Central comes with a PGP signature on every file, checksums, a CycloneDX SBOM, SLSA provenance and a VEX document.
+Each release on Maven Central comes with a PGP signature on every file and checksums. The GitHub release adds a CycloneDX SBOM, an OpenVEX document and `SHA256SUMS`. `SHA256SUMS` lists the SHA-256 of every file of the Maven Central bundle. Every file of that bundle has an SLSA provenance attestation. Maven Central receives the same bundle that the release workflow attested.
 
 - Check a signature: `gpg --verify fpsot-psc-registry-runtime-0.1.0.jar.asc fpsot-psc-registry-runtime-0.1.0.jar`. The fingerprint of the release key is on [fpsot.org](https://fpsot.org).
 - Check the provenance: `gh attestation verify fpsot-psc-registry-runtime-0.1.0.jar --repo fpsot-org/fpsot-psc-registry`.
-- Check a checksum: compare `sha256sum` of each file with the checksum list of the GitHub release.
+- Check a checksum: `sha256sum fpsot-psc-registry-runtime-0.1.0.jar` must give the value of the line of that file in `SHA256SUMS`.
+- Check the vulnerability status: read the OpenVEX document of the release.
 
 ## Français
 
@@ -100,8 +101,9 @@ Nous annonçons la fin de la prise en charge d’une version majeure au moins 6 
 
 ### Vérifier une version
 
-Chaque version sur Maven Central est accompagnée d’une signature PGP sur chaque fichier, de sommes de contrôle, d’une nomenclature logicielle CycloneDX, d’une provenance SLSA et d’un document VEX.
+Chaque version sur Maven Central est accompagnée d’une signature PGP sur chaque fichier et de sommes de contrôle. La version GitHub ajoute une nomenclature logicielle CycloneDX, un document OpenVEX et `SHA256SUMS`. `SHA256SUMS` donne le SHA-256 de chaque fichier du paquet de Maven Central. Chaque fichier de ce paquet a une attestation de provenance SLSA. Maven Central reçoit le paquet même que le flux de publication a attesté.
 
 - Vérifier une signature : `gpg --verify fpsot-psc-registry-runtime-0.1.0.jar.asc fpsot-psc-registry-runtime-0.1.0.jar`. L’empreinte de la clé de publication se trouve sur [fpsot.org](https://fpsot.org).
 - Vérifier la provenance : `gh attestation verify fpsot-psc-registry-runtime-0.1.0.jar --repo fpsot-org/fpsot-psc-registry`.
-- Vérifier une somme de contrôle : comparez le `sha256sum` de chaque fichier avec la liste des sommes de la version GitHub.
+- Vérifier une somme de contrôle : `sha256sum fpsot-psc-registry-runtime-0.1.0.jar` doit donner la valeur de la ligne de ce fichier dans `SHA256SUMS`.
+- Vérifier l’état des vulnérabilités : lisez le document OpenVEX de la version.

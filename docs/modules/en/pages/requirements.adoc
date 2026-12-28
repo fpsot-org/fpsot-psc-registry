@@ -34,6 +34,12 @@ The default `SealAndLog` is a fixture stand-in, and its checkpoints carry no sig
 An embedded deployment is a Quarkus application that adds the blocks as Quarkus extensions, under CAP-506.
 The capability does not claim to run embedded in a host that is not a Quarkus application.
 
+The API must sit behind an authenticating layer that produces a Quarkus `SecurityIdentity`.
+That layer can be OIDC, mutual TLS or a gateway.
+The capability takes the actor and its roles from that identity, under REG-025.
+The capability ships no user and no authentication mechanism, and the `prod` build of the assembly has none.
+Only the test build of the assembly adds synthetic users, from a properties file, with Basic authentication.
+
 The test clock is settable in test and dev builds only, under TST-029.
 A `prod` build with `fpsot.registry.clock=fixed` fails, and so does a production start with that value.
 
@@ -49,7 +55,6 @@ These are `quarkus.hibernate-orm.registry.packages` and the datasource `registry
 Without the package key, the entities of the runtime module join the default persistence unit.
 
 The OpenAPI document declares no `servers` entry, which API-019 asks for.
-`RegistryUnavailableException` answers 500, because API-032 has no problem type for 503.
 The business records lack the activity-key scheme of OBS-071.
 The register publishes a checkpoint only when a client reads the log.
 

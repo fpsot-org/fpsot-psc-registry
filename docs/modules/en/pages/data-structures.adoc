@@ -18,7 +18,7 @@ The runtime module ships a synthetic party file, `fpsot/registry/parties.json`.
 == The database schema
 
 Every table lives in the schema `registry` of PostgreSQL, and no foreign key leaves it, under CAP-402.
-Six Flyway migrations under `db/migration/registry/` create the tables.
+Seven Flyway migrations under `db/migration/registry/` create the tables.
 
 [cols="1,3",options="header"]
 |===
@@ -30,10 +30,19 @@ Six Flyway migrations under `db/migration/registry/` create the tables.
 |`V004__version.sql` |`asset_version`, `owner_group_version`, `entitlement_version`, `encumbrance_version`, `destroyed_row`
 |`V005__view.sql` |`search_record`, `extract`
 |`V006__outbox.sql` |`outbox_event`
+|`V007__order_and_record_time.sql` |`outbox_event.seq` and the column `record_to` of each version table
 |===
 
-The version tables hold the rows that replay derives, with their valid time and record time.
-The runtime module writes them in the transaction that completes a filing.
+Reads never use the version tables: a snapshot, a search or an extract replays the filings.
+The version tables store what the replay projects, under REG-043, for reports and for audits.
+
+Each completion writes only the versions that it opens or closes, in its own transaction.
+A version holds its valid time, and its record time from `record_from` to `record_to`.
+`record_from` is the completion instant of the filing that opened the version.
+`record_to` is the completion instant of the filing that replaced it, or empty while the version holds.
+A destruction deletes every version that a destroyed filing opened, under REG-093.
+
+The relay publishes the outbox in the order of the column `seq`, which grows with each row inserted.
 
 == Events
 

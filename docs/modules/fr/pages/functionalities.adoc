@@ -7,8 +7,12 @@
 Un client soumet une déclaration, et le registre la stocke dans son premier état de traitement.
 À l’achèvement, le registre interroge le service de décision sur l’admissibilité, les frais et les exemptions.
 Un achèvement complète la déclaration, ou la rejette avec un motif.
-Le registre refuse un achèvement que l’acteur n’a pas le droit de faire.
+
+L’acteur et ses rôles viennent de l’identité de sécurité de la requête, jamais de son corps.
+Une route sans identité reçoit 401, ou 403 quand l’assemblage n’a aucun mécanisme d’authentification.
+Le registre refuse avec 403 un achèvement que le moteur d’autorisation ne permet pas.
 Un retrait met fin à une déclaration que le registre n’a pas achevée.
+L’acteur qui a soumis la déclaration peut la retirer, et tout autre acteur a besoin du moteur.
 Aucune opération ne modifie le contenu d’une déclaration ni ne la supprime, selon REG-104.
 
 Chaque écriture prend un en-tête `Idempotency-Key`, et une écriture sans en-tête reçoit 400.
@@ -17,8 +21,11 @@ La même clé avec une autre requête reçoit 422, et une requête encore en cou
 
 == État et historique
 
-Le registre dérive ses lignes des déclarations par rejeu, selon REG-043.
+Le registre dérive ses lignes des déclarations par rejeu, selon REG-040.
 Chaque ligne a un temps de validité et un moment d’enregistrement.
+Les lectures rejouent toujours les déclarations.
+Les tables de versions gardent la projection de REG-043, et chaque achèvement n’écrit que ce qu’il change.
+
 Un lecteur demande l’état à toute paire de ces instants.
 Une déclaration de destruction retire du contenu et laisse une trace de destruction.
 Le rejeu montre alors ce contenu comme détruit à tout moment d’enregistrement.
@@ -33,6 +40,8 @@ Une déclaration rejetée ou retirée reçoit le même cachet, la même entrée 
 == Lectures, recherches et extraits
 
 Une vue publique, une recherche et un extrait certifié suivent chacun les règles de visibilité du profil.
+Une vue au-dessus de la vue publique exige l’accord du moteur d’autorisation, sinon l’extrait reçoit 403.
+Le moteur par défaut accorde ces vues à un registraire et aux acteurs de sa liste d’autorisation, selon REG-012.
 Une recherche et un extrait sont des écritures, car le registre les enregistre.
 
 == Événements

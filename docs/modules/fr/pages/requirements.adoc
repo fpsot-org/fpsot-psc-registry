@@ -34,6 +34,12 @@ Le `SealAndLog` par défaut est un substitut d’essai, et ses points de contrô
 Un déploiement intégré est une application Quarkus qui ajoute les blocs comme extensions Quarkus, selon CAP-506.
 La capacité ne prétend pas tourner intégrée dans un hôte qui n’est pas une application Quarkus.
 
+L’API doit se trouver derrière une couche d’authentification qui produit une `SecurityIdentity` de Quarkus.
+Cette couche peut être OIDC, le TLS mutuel ou une passerelle.
+La capacité tire l’acteur et ses rôles de cette identité, selon REG-025.
+La capacité ne livre aucun utilisateur ni mécanisme d’authentification, et la construction `prod` de l’assemblage n’en a aucun.
+Seule la construction d’essai de l’assemblage ajoute des utilisateurs fictifs, tirés d’un fichier de propriétés, avec l’authentification Basic.
+
 L’horloge d’essai n’est réglable que dans les constructions d’essai et de développement, selon TST-029.
 Une construction `prod` avec `fpsot.registry.clock=fixed` échoue, tout comme un démarrage de production avec cette valeur.
 
@@ -49,7 +55,6 @@ Ce sont `quarkus.hibernate-orm.registry.packages` et la source de données `regi
 Sans la clé des paquets, les entités du module d’exécution rejoignent l’unité de persistance par défaut.
 
 Le document OpenAPI ne déclare aucune entrée `servers`, que demande API-019.
-`RegistryUnavailableException` répond 500, car API-032 n’a aucun type de problème pour 503.
 Les enregistrements d’affaires n’ont pas le schéma de clés d’activité d’OBS-071.
 Le registre ne publie un point de contrôle que lorsqu’un client lit le journal.
 

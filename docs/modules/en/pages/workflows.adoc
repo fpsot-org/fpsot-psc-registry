@@ -75,8 +75,9 @@ quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
 
 The client module provides `FilingService`, so the code of the application stays the same.
 The client sets a timeout and a circuit breaker on each call, and retries idempotent calls only.
-The REST client starts on its first use, so a missing URL fails the first call and not the startup.
-That call then throws `RegistryUnavailableException`.
+A remote build without `quarkus.rest-client.registry.url` fails at startup, so it never passes its readiness check.
+Each call sends the `Authorization` header of the incoming request, and the registry takes the actor from it.
+A call outside an incoming request throws `RegistryUnavailableException`, and so does a registry that does not answer.
 
 In remote mode the deployment module sets `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` and `quarkus.flyway.registry.active` to `false`.
 The keys `quarkus.hibernate-orm.registry.packages` and the datasource `registry` stay mandatory in this release.
@@ -103,4 +104,4 @@ It writes the chain entry, the rows of the replay and the events in the outbox.
 . The relay of the application publishes the events of the outbox.
 
 `FilingService` runs each call in its own transaction, under CAP-500.
-The six provider types join that transaction.
+The seven provider types join that transaction.

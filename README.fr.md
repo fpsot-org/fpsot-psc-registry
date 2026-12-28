@@ -93,6 +93,13 @@ Les données résident dans le schéma `registry` de PostgreSQL.
 La capacité écrit ses événements dans sa propre table de boîte d’envoi, `registry.outbox_event`.
 Votre application les relaie ; l’assemblage de référence en montre un relais, `OutboxRelay`.
 
+Chaque route sous `/registry/v1` exige un appelant authentifié.
+Sans lui, elle répond 401, ou 403 quand l’assemblage n’a aucun mécanisme d’authentification.
+Placez l’API derrière une couche d’authentification qui produit une `SecurityIdentity` de Quarkus : OIDC, TLS mutuel ou passerelle.
+Selon REG-025, le registre tire l’acteur et ses rôles de cette identité, jamais du corps d’une requête.
+La capacité ne livre aucun utilisateur ni mécanisme d’authentification.
+La construction d’essai de l’assemblage de référence ajoute des utilisateurs fictifs tirés d’un fichier de propriétés, avec l’authentification Basic.
+
 Le profil `prod` ne fait jamais de migration de lui-même.
 Au premier démarrage d’une construction de production, réglez `QUARKUS_FLYWAY_REGISTRY_MIGRATE_AT_START=true`.
 L’assemblage de référence demande aussi `QUARKUS_FLYWAY_NOTICE_MIGRATE_AT_START=true` pour sa capacité d’essai.
@@ -125,6 +132,9 @@ quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
 Le module client fournit le port `FilingService`, donc votre code reste le même dans les deux modes.
 Les deux modes lèvent `RegistryProblemException` et `RegistryUnavailableException` du module d’API.
 Le mode est une clé de construction : une valeur réglée à l’exécution ne change rien.
+Une construction distante sans `quarkus.rest-client.registry.url` échoue au démarrage.
+Chaque appel envoie l’en-tête `Authorization` de la requête entrante, donc le registre voit la même identité.
+Un appel hors d’une requête entrante échoue avec `RegistryUnavailableException`.
 
 Les clés d’assemblage de CAP-401 restent obligatoires en mode distant : la source de données `registry` et `quarkus.hibernate-orm.registry.packages`.
 Le module de déploiement règle trois clés à `false`, donc l’application n’a besoin d’aucune base de données du registre :
@@ -156,10 +166,11 @@ Leurs points de contrôle ne sont pas signés.
 Le mode intégré désigne une application Quarkus (CAP-506).
 La capacité ne prétend pas tourner intégrée dans un hôte qui n’est pas une application Quarkus.
 
-## Les six ports et leurs valeurs par défaut
+## Les sept ports et leurs valeurs par défaut
 
-Le module d’API déclare six types fournisseurs, et le module d’exécution donne à chacun une valeur par défaut locale :
-`PartyDirectory`, `DecisionService`, `SealAndLog`, `AuthorizationEngine`, `EventPublisher` et `Clock`.
+Le module d’API déclare sept types fournisseurs, et le module d’exécution donne à chacun une valeur par défaut locale :
+`PartyDirectory`, `DecisionService`, `SealAndLog`, `AuthorizationEngine`, `CurrentActor`, `EventPublisher` et `Clock`.
+`CurrentActor` lit l’acteur dans l’identité de sécurité Quarkus de la requête.
 Le service de décision est un bouchon qui répond `decided` ou `not-applicable`.
 Le moteur d’autorisation refuse par défaut et lit une liste d’autorisation d’essai.
 `DocumentStore` attend la v0.2.
@@ -215,16 +226,20 @@ Une personne pousse ensuite une étiquette annotée et signée `vX.Y.Z`, comme l
 L’étiquette lance les flux de travail `release-perform`, `native` et `container`.
 `container` construit les images JVM et native de `app` comme preuve, les démarre et ne pousse rien.
 
-`release-perform` signe et regroupe les modules publiés, puis atteste le paquet, la nomenclature agrégée et le document OpenVEX.
-Il reconstruit à partir de l’étiquette, compare avec `artifact:compare` et crée la version GitHub.
+`release-perform` signe et regroupe les modules publiés, puis écrit `SHA256SUMS` pour chaque fichier du paquet.
+Il atteste chaque fichier du paquet, la nomenclature agrégée, le document OpenVEX et `SHA256SUMS`.
+Il reconstruit à partir de l’étiquette, compare avec `artifact:compare` et crée la version GitHub avec ces fichiers.
+Les notes de version renvoient au document OpenVEX et ne font aucune affirmation propre sur les vulnérabilités.
 Il ne publie jamais `app`, la capacité `notice` sous `app/notice` ni `docs`.
 Après la publication, une demande de tirage règle les POM sur `release.next-version`.
 
 L’étape Maven Central ne s’exécute que si la variable de dépôt `CENTRAL_NAMESPACE_VERIFIED` vaut `true`.
 Tant que le portail Central n’a pas vérifié l’espace de noms `org.fpsot`, le flux saute cette tâche.
 Quand la variable vaut `true`, une personne relance la tâche `central` ignorée de l’exécution de l’étiquette.
+La tâche `central` téléverse le paquet attesté par l’API du portail Central et attend sa publication.
+Elle ne reconstruit et ne signe rien, donc Maven Central sert les fichiers que nomment les attestations.
 Relancer tout le flux signerait et attesterait de nouveau les fichiers.
-Les environnements `release` et `central` détiennent les secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `CENTRAL_USERNAME` et `CENTRAL_TOKEN`.
+L’environnement `release` détient `GPG_PRIVATE_KEY` et `GPG_PASSPHRASE`, et `central` détient `CENTRAL_USERNAME` et `CENTRAL_TOKEN`.
 
 ## Licence
 

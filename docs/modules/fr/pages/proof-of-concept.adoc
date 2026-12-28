@@ -148,15 +148,21 @@ Elle appelle `FilingService`, et le module client envoie les appels au conteneur
 `RemoteModeIT` a observé un compte de 5, le même compte que la chaîne du conteneur.
 La construction distante répond 404 sur chaque chemin du registre, selon CAP-507.
 
-`RemoteModeNoUrlIT` démarre la construction distante sans l’URL du client.
-Quarkus crée le client REST à sa première utilisation, donc le démarrage réussit.
-Le premier compte échoue ensuite, et le client transforme l’échec en `RegistryUnavailableException`.
-La capacité `notice` répond 503 avec ce corps.
+Une construction distante sans `quarkus.rest-client.registry.url` échoue au démarrage avec une `ConfigurationException`.
+Le message est `fpsot.registry.mode is remote but quarkus.rest-client.registry.url is not set`.
+`RemoteModeNoUrlTest` du module de déploiement le vérifie, donc une telle construction ne passe jamais son contrôle de disponibilité.
+
+`RemoteServerDownIT` dirige le client vers un port fermé.
+Le compte échoue, et le client transforme l’échec en `RegistryUnavailableException`.
+La capacité `notice` répond 503 avec le type de problème `unavailable` d’API-032, sans nom de classe.
 
 [source,json]
 ----
-{"type":"about:blank","status":503,"title":"Service Unavailable","detail":"The registry cannot answer: RegistryUnavailableException"}
+{"type":"https://fpsot.org/problems/unavailable","status":503,"title":"The server cannot answer for now","detail":"The registry cannot answer for now. Try again later."}
 ----
+
+Le client envoie au registre l’en-tête `Authorization` de la requête entrante.
+Le registre du conteneur tire donc le même acteur qu’un registre intégré.
 
 Les scénarios Cucumber `@CAP-501` et `@CAP-507` s’exécutent dans les deux constructions.
 La construction intégrée exécute le scénario de l’adaptateur local.
@@ -262,7 +268,7 @@ Elle compte les déclarations d’une période par le port `FilingService` du mo
 
 `CompositionIT` exécute le jar de l’assemblage contre un seul PostgreSQL 18.
 `GET /registry/v1/openapi` répond 303, et `GET /notice/v1/periods` répond 200.
-Flyway a écrit six migrations dans `registry.flyway_schema_history` et une dans `notice.flyway_schema_history`.
+Flyway a écrit sept migrations dans `registry.flyway_schema_history` et une dans `notice.flyway_schema_history`.
 La disponibilité de l’interface de gestion énumère les vérifications `fpsot-psc-registry` et `fpsot-psc-notice`.
 
 `DescriptorsTest` lit les deux descripteurs d’extension du chemin de classes.
@@ -334,28 +340,34 @@ Chaque classe d’essai démarre l’exécutable contre un seul conteneur Postgr
 |===
 |Essai |Résultat |Note
 
+|`AuthenticationIT` |8 réussis |Identité, rôles, vues et corps des problèmes.
 |`CompositionIT` |3 réussis |
 |`ConformanceExportIT` |1 réussi |Le vérificateur de la spécification réussit sur l’exportation.
+|`CorrectionTargetIT` |1 réussi |
 |`CucumberIT` |2 réussis |13 scénarios par langue.
 |`HealthAndMetricsIT` |2 réussis |
 |`IdempotencyIT` |4 réussis |
 |`OpenApiDocumentsIT` |3 réussis |
+|`OutboxOrderIT` |1 réussi |
 |`OutboxRelayIT` |1 réussi |
 |`RefusedDecisionIT` |1 réussi |
 |`TwoSchemasIT` |2 réussis |
+|`VersionTablesIT` |1 réussi |
 |`RemoteModeIT` |2 ignorés |Construction distante seulement.
-|`RemoteModeNoUrlIT` |1 ignoré |Construction distante seulement.
+|`RemoteServerDownIT` |1 ignoré |Construction distante seulement.
 |===
 
-L’exécutable a démarré en 0,11 à 0,30 seconde dans chaque essai.
-L’exécution a duré 3 minutes 10 secondes, dont 63 secondes pour `native-image`.
-La mémoire résidente maximale de `native-image` a été de 5,12 Go.
-L’exécutable fait 102 083 640 octets.
+L’exécutable a démarré en 0,13 à 0,25 seconde dans chaque essai.
+L’exécution a duré 3 minutes 37 secondes, dont 64 secondes pour `native-image`.
+La mémoire résidente maximale de `native-image` a été de 5,14 Go.
+L’exécutable fait 104 541 240 octets.
 
 La construction distante a aussi été exécutée en natif, avec `-Dfpsot.app.mode=remote` ajouté à la commande.
 Son exécutable contient le module client, et le serveur des essais est l’image d’essai JVM.
 `RemoteModeIT`, `RemoteModeNoUrlIT`, `CompositionIT` et les scénarios Cucumber distants ont réussi : 8 essais, aucun échec.
 Le fichier `remote-run.txt` du compte rendu de construction contient les comptes et les durées.
+Ces chiffres du mode distant natif viennent de la tête précédente de la branche, avant les changements d’identité.
+L’exécution native distante n’a pas été refaite, et l’exécution distante JVM a réussi sur la tête actuelle.
 
 La première construction native a échoué dans la phase d’analyse.
 Trois classes tenaient un `SecureRandom` statique, et Quarkus initialise les classes de l’application à la construction.
@@ -576,7 +588,7 @@ Chaque ligne finit par le changement que le correctif de la spécification sur l
 
 |CAP-500
 |Confirmée sur la sémantique, ouverte sur le coût
-|Changée. Les essais de transaction montrent que `FilingService` exécute chaque appel avec `REQUIRES_NEW` et que les six types fournisseurs rejoignent cette transaction. Le coût en connexions n’a pas été mesuré.
+|Changée. Les essais de transaction montrent que `FilingService` exécute chaque appel avec `REQUIRES_NEW` et que les sept types fournisseurs rejoignent cette transaction. Le coût en connexions n’a pas été mesuré.
 |Appliquer `REQUIRES_NEW` au seul port et laisser les types fournisseurs rejoindre la transaction de l’appelant. Garder le coût ouvert.
 
 |CAP-502
@@ -588,6 +600,11 @@ Chaque ligne finit par le changement que le correctif de la spécification sur l
 |Confirmée par la spécification du client REST
 |Non exécutée. Le client porte `@Timeout`, `@CircuitBreaker` et `@Retry`, ce dernier sur les seuls appels idempotents. Un essai vérifie la présence des annotations, et aucun essai n’en a exercé l’effet.
 |Citer la spécification MicroProfile Rest Client 4.0.
+
+|Nouvelle, à côté de CAP-500 à CAP-503
+|Absente de la recherche
+|La première revue a trouvé l’acteur et ses rôles lus dans le corps de la requête. La correction les lit dans la `SecurityIdentity` de Quarkus, et chaque route exige une identité. En mode distant, le client envoie l’en-tête `Authorization` de la requête entrante.
+|Ajouter une règle : une capacité tire l’acteur de l’identité de sécurité, jamais du corps de la requête, et un adaptateur distant transmet les justificatifs.
 
 |CAP-505
 |Formulation à changer
@@ -648,7 +665,6 @@ Chaque ligne finit par le changement que le correctif de la spécification sur l
 La preuve a aussi trouvé des problèmes pour des spécifications sœurs :
 
 * API-019 demande le chemin de base dans l’entrée `servers`, et le document n’en a aucune.
-* API-032 n’a aucun type de problème pour 503, donc `RegistryUnavailableException` répond 500.
 * Le vérificateur de REG-102 refuse l’événement `state.changed` d’une destruction que la règle exige.
 * REG-024 n’énonce aucune transition permise des états de paiement et de révision.
 * OBS-071 n’a aucun schéma pour la clé d’activité d’un enregistrement d’affaires.

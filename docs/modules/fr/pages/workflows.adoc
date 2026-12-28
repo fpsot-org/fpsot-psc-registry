@@ -75,9 +75,9 @@ quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
 
 Le module client fournit `FilingService`, donc le code de l’application reste le même.
 Le client règle un délai d’expiration et un disjoncteur sur chaque appel, et ne relance que les appels idempotents.
-Le client REST démarre à sa première utilisation.
-Une URL absente fait donc échouer le premier appel, et non le démarrage.
-Cet appel lève alors `RegistryUnavailableException`.
+Une construction distante sans `quarkus.rest-client.registry.url` échoue au démarrage, et ne passe donc jamais son contrôle de disponibilité.
+Chaque appel envoie l’en-tête `Authorization` de la requête entrante, et le registre en tire l’acteur.
+Un appel hors d’une requête entrante lève `RegistryUnavailableException`, comme un registre qui ne répond pas.
 
 En mode distant, le module de déploiement règle trois clés à `false` :
 `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` et `quarkus.flyway.registry.active`.
@@ -105,4 +105,4 @@ Il écrit l’entrée de chaîne, les lignes du rejeu et les événements dans l
 . Le relais de l’application publie les événements de la boîte d’envoi.
 
 `FilingService` exécute chaque appel dans sa propre transaction, selon CAP-500.
-Les six types fournisseurs rejoignent cette transaction.
+Les sept types fournisseurs rejoignent cette transaction.

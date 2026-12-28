@@ -8,7 +8,7 @@ Une méthode abstraite ajoutée à un type fournisseur est un changement majeur.
 
 == Types fournisseurs
 
-Six types fournisseurs résident dans le module d’API.
+Sept types fournisseurs résident dans le module d’API.
 Le module d’exécution donne à chacun une valeur par défaut, exposée comme `@DefaultBean` avec `@Priority(1000)`.
 Chaque valeur par défaut porte le qualificateur `@Identifier("registry")`, et un remplaçant le porte aussi.
 
@@ -32,6 +32,10 @@ Chaque valeur par défaut porte le qualificateur `@Identifier("registry")`, et u
 |Permet ou refuse une action d’un acteur sur une ressource.
 |`DenyByDefaultAuthorization`, qui permet les acteurs de `fpsot.registry.authorization.allow-actors` et le rôle `registrar`.
 
+|`CurrentActor`
+|Donne l’acteur de la requête et ses rôles.
+|`SecurityIdentityActor`, qui lit le principal et les rôles de la `SecurityIdentity` de Quarkus.
+
 |`EventPublisher`
 |Publie les événements d’un registre.
 |`OutboxEventPublisher`, qui écrit chaque événement dans `registry.outbox_event`.
@@ -49,7 +53,7 @@ Chaque valeur par défaut porte le qualificateur `@Identifier("registry")`, et u
 D’autres capacités l’appellent, et la capacité livre ses deux mises en œuvre : l’adaptateur intégré et le client.
 Chacune de ses opérations s’exécute dans sa propre transaction, avec `@Transactional(REQUIRES_NEW)`, selon CAP-500.
 
-Les six types fournisseurs ne sont pas des ports.
+Les sept types fournisseurs ne sont pas des ports.
 Leurs mises en œuvre rejoignent la transaction de l’opération du port qui les appelle.
 Un `EventPublisher` de remplacement écrit donc dans la transaction qui achève la déclaration.
 Il devrait écrire dans une boîte d’envoi, jamais directement dans un courtier de messages.

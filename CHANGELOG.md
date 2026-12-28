@@ -15,12 +15,15 @@ The release turns this section into `[0.1.0]` with its date.
 
 - `fpsot-psc-registry-model`: the data classes generated from the LinkML models of the registry specification, the party model and the data types.
 - `fpsot-psc-registry-rules`: the plain-Java rules of replay, terms, deadlines, the canonical form and the chain check, with the pleasure-craft pack and the `core`, `ca-federal` and `ca-qc` profiles.
-- `fpsot-psc-registry-api`: the port `FilingService`, the six provider types `PartyDirectory`, `DecisionService`, `SealAndLog`, `AuthorizationEngine`, `EventPublisher` and `Clock`, the result types, the problem types and members, and the event payloads.
-- `fpsot-psc-registry-runtime`: the embedded adapter of `FilingService` with `REQUIRES_NEW` on each operation, a `@DefaultBean @Priority(1000)` default for each provider type, the REST API under `/registry/v1` with `Idempotency-Key`, the schema `registry` and its six migrations, the outbox table `registry.outbox_event`, a readiness check, meters and the configuration mapping under `fpsot.registry.`.
+- `fpsot-psc-registry-api`: the port `FilingService`, the seven provider types `PartyDirectory`, `DecisionService`, `SealAndLog`, `AuthorizationEngine`, `CurrentActor`, `EventPublisher` and `Clock`, the result types, the problem types and members, and the event payloads.
+- `fpsot-psc-registry-runtime`: the embedded adapter of `FilingService` with `REQUIRES_NEW` on each operation, a `@DefaultBean @Priority(1000)` default for each provider type, the REST API under `/registry/v1` with `Idempotency-Key`, the schema `registry` and its seven migrations, the outbox table `registry.outbox_event`, a readiness check, meters and the configuration mapping under `fpsot.registry.`.
+- Every route under `/registry/v1` needs a security identity. Under REG-025, the actor and its roles come from it, never from a request body. The API must sit behind OIDC, mutual TLS or a gateway. The capability ships no user and no mechanism.
+- Under REG-043, each completion inserts the versions that it opens and closes the versions that it replaces, with their record times. Reads replay the filings.
+- A registry that cannot answer gives the problem type `unavailable` with the status 503, under API-032.
 - `fpsot-psc-registry-deployment`: the build checks of the mode, the missing provider and the fixed clock, the remote-mode defaults of the three `active` keys, and the native registration of resources and run-time initialized classes.
-- `fpsot-psc-registry-client`: the remote adapter of `FilingService` over REST, with timeouts, a circuit breaker, retries on idempotent calls only and the same exceptions as the embedded mode.
+- `fpsot-psc-registry-client`: the remote adapter of `FilingService` over REST, with timeouts, a circuit breaker, retries on idempotent calls only and the same exceptions as the embedded mode. It sends the `Authorization` header of the incoming request. A remote build without the address of the registry fails at startup.
 - `fpsot-psc-registry-bom`: the bill of materials of the published modules, imported after `quarkus-bom`.
-- The reference assembly `fpsot-psc-registry-app`, not published, with the synthetic second capability `notice`, the outbox relay, the business records, the conformance export and the native build.
+- The reference assembly `fpsot-psc-registry-app`, not published, with synthetic users in its test build only, the synthetic second capability `notice`, the outbox relay, the business records, the conformance export and the native build.
 - `scripts/run-conformance.sh`, `scripts/check-native-property.sh`, `scripts/check-matrix.py`, `tools/bomcheck` and `tools/matrixgen`.
 - The GitHub Actions workflows `build`, `security`, `native`, `container`, `pre-release`, `release-prepare` and `release-perform`, with `.github/project.yml` and `zizmor.yml`.
 - `scripts/check-spdx.sh`, `scripts/check-gherkin.py`, `scripts/check-release-version.sh`, `scripts/release-vex.sh`, and `scripts/check-release-tag.sh` from the shared workflows.
@@ -44,11 +47,10 @@ They are not part of the proof-of-concept demonstrations.
 
 ### Deferred to v0.2
 
-- `DocumentStore`, the seventh provider type.
+- `DocumentStore`, the eighth provider type.
 - A signed checkpoint and a profile of the signed-records log specification; the seal and log stay a fixture stand-in.
 - A remote assembly without the runtime module, under CAP-507, and a remote proof with two separate assemblies.
 - The `servers` entry of the OpenAPI document, under API-019.
-- A 503 problem type for `RegistryUnavailableException`, which answers 500 under API-032.
 - The activity-key scheme of OBS-071 for the business records.
 - A warning when `fpsot.registry.mode` is set at run time, where it has no effect.
 - The checkpoint is published only when a client reads the log.

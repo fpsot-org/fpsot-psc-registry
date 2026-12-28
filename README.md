@@ -93,6 +93,13 @@ The data lives in the schema `registry` of PostgreSQL.
 The capability writes its events to its own outbox table, `registry.outbox_event`.
 Your application relays them; the reference assembly shows one relay, `OutboxRelay`.
 
+Every route under `/registry/v1` needs an authenticated caller.
+Without one it answers 401, or 403 when the assembly has no authentication mechanism at all.
+Put the API behind an authenticating layer that produces a Quarkus `SecurityIdentity`: OIDC, mutual TLS or a gateway.
+Under REG-025, the registry takes the actor and its roles from that identity, never from a request body.
+The capability ships no user and no authentication mechanism.
+The test build of the reference assembly adds synthetic users from a properties file, with Basic authentication.
+
 The `prod` profile never migrates on its own.
 On the first start of a production build, set `QUARKUS_FLYWAY_REGISTRY_MIGRATE_AT_START=true`.
 The reference assembly also needs `QUARKUS_FLYWAY_NOTICE_MIGRATE_AT_START=true` for its test capability.
@@ -125,6 +132,9 @@ quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
 The client module provides the port `FilingService`, so your code stays the same in both modes.
 Both modes throw `RegistryProblemException` and `RegistryUnavailableException` of the API module.
 The mode is a build-time key: a value set at run time changes nothing.
+A remote build without `quarkus.rest-client.registry.url` fails at startup.
+Each call sends the `Authorization` header of the incoming request, so the registry sees the same identity.
+A call outside an incoming request fails with `RegistryUnavailableException`.
 
 The assembly keys of CAP-401 stay mandatory in remote mode: the datasource `registry` and `quarkus.hibernate-orm.registry.packages`.
 The deployment module sets three keys to `false`, so the application needs no registry database:
@@ -156,10 +166,11 @@ Their checkpoints are not signed.
 Embedded mode means a Quarkus application (CAP-506).
 The capability does not claim to run embedded in a host that is not a Quarkus application.
 
-## The six ports and their defaults
+## The seven ports and their defaults
 
-The API module declares six provider types, and the runtime module gives each one a local default:
-`PartyDirectory`, `DecisionService`, `SealAndLog`, `AuthorizationEngine`, `EventPublisher` and `Clock`.
+The API module declares seven provider types, and the runtime module gives each one a local default:
+`PartyDirectory`, `DecisionService`, `SealAndLog`, `AuthorizationEngine`, `CurrentActor`, `EventPublisher` and `Clock`.
+`CurrentActor` reads the actor from the Quarkus security identity of the request.
 The decision service is a stub that answers `decided` or `not-applicable`.
 The authorization engine denies by default and reads a test allow-list.
 `DocumentStore` waits for v0.2.
@@ -214,16 +225,20 @@ A person then pushes a signed annotated tag `vX.Y.Z`, as VCS-106 asks.
 The tag starts the workflows `release-perform`, `native` and `container`.
 `container` builds the JVM and native images of `app` as a proof, starts them and pushes nothing.
 
-`release-perform` signs and bundles the published modules, then attests the bundle, the aggregate SBOM and the OpenVEX document.
-It rebuilds from the tag, compares with `artifact:compare`, and creates the GitHub release.
+`release-perform` signs and bundles the published modules, then writes `SHA256SUMS` for every file of the bundle.
+It attests every file of the bundle, the aggregate SBOM, the OpenVEX document and `SHA256SUMS`.
+It rebuilds from the tag, compares with `artifact:compare`, and creates the GitHub release with those files.
+The release notes point to the OpenVEX document and make no claim on vulnerabilities of their own.
 It never publishes `app`, the `notice` capability under `app/notice`, or `docs`.
 After the release, a pull request sets the POMs to `release.next-version`.
 
 The Maven Central step runs only when the repository variable `CENTRAL_NAMESPACE_VERIFIED` is `true`.
 Until the Central Portal verifies the namespace `org.fpsot`, the workflow skips that job.
 Once the variable is `true`, a person re-runs the skipped `central` job of the run of the tag.
+The `central` job uploads the attested bundle through the Central Portal API and waits until it is published.
+It rebuilds nothing and signs nothing, so Maven Central serves the attested files.
 A re-run of the whole workflow would sign and attest the files again.
-The environments `release` and `central` hold the secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `CENTRAL_USERNAME` and `CENTRAL_TOKEN`.
+The environment `release` holds `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE`, and `central` holds `CENTRAL_USERNAME` and `CENTRAL_TOKEN`.
 
 ## License
 

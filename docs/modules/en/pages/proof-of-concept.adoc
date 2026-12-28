@@ -147,15 +147,21 @@ It calls `FilingService`, and the client module sends the calls to the container
 `RemoteModeIT` observed a count of 5, the same count as the chain of the container.
 The remote build answers 404 on every path of the registry, under CAP-507.
 
-`RemoteModeNoUrlIT` starts the remote build without the client URL.
-Quarkus creates the REST client on its first use, so the startup succeeds.
-The first count then fails, and the client turns the failure into `RegistryUnavailableException`.
-The `notice` capability answers 503 with this body.
+A remote build without `quarkus.rest-client.registry.url` fails at startup with a `ConfigurationException`.
+The message is `fpsot.registry.mode is remote but quarkus.rest-client.registry.url is not set`.
+`RemoteModeNoUrlTest` of the deployment module checks it, so such a build never passes its readiness check.
+
+`RemoteServerDownIT` points the client at a closed port.
+The count fails, and the client turns the failure into `RegistryUnavailableException`.
+The `notice` capability answers 503 with the problem type `unavailable` of API-032, and no class name.
 
 [source,json]
 ----
-{"type":"about:blank","status":503,"title":"Service Unavailable","detail":"The registry cannot answer: RegistryUnavailableException"}
+{"type":"https://fpsot.org/problems/unavailable","status":503,"title":"The server cannot answer for now","detail":"The registry cannot answer for now. Try again later."}
 ----
+
+The client sends the `Authorization` header of the incoming request to the registry.
+The registry in the container therefore takes the same actor as an embedded registry would.
 
 The Cucumber scenarios `@CAP-501` and `@CAP-507` run in both builds.
 The embedded build runs the scenario of the local adapter.
@@ -261,7 +267,7 @@ It counts the filings of a period through the port `FilingService` of the API mo
 
 `CompositionIT` runs the assembly jar against one PostgreSQL 18.
 `GET /registry/v1/openapi` answers 303, and `GET /notice/v1/periods` answers 200.
-Flyway wrote six migrations in `registry.flyway_schema_history` and one in `notice.flyway_schema_history`.
+Flyway wrote seven migrations in `registry.flyway_schema_history` and one in `notice.flyway_schema_history`.
 The readiness of the management interface lists the checks `fpsot-psc-registry` and `fpsot-psc-notice`.
 
 `DescriptorsTest` reads the two extension descriptors on the class path.
@@ -333,28 +339,34 @@ Each test class starts the executable against one PostgreSQL 18 container.
 |===
 |Test |Result |Note
 
+|`AuthenticationIT` |8 passed |Identity, roles, views and problem bodies.
 |`CompositionIT` |3 passed |
 |`ConformanceExportIT` |1 passed |The checker of the specification passes on the export.
+|`CorrectionTargetIT` |1 passed |
 |`CucumberIT` |2 passed |13 scenarios per language.
 |`HealthAndMetricsIT` |2 passed |
 |`IdempotencyIT` |4 passed |
 |`OpenApiDocumentsIT` |3 passed |
+|`OutboxOrderIT` |1 passed |
 |`OutboxRelayIT` |1 passed |
 |`RefusedDecisionIT` |1 passed |
 |`TwoSchemasIT` |2 passed |
+|`VersionTablesIT` |1 passed |
 |`RemoteModeIT` |2 skipped |Remote build only.
-|`RemoteModeNoUrlIT` |1 skipped |Remote build only.
+|`RemoteServerDownIT` |1 skipped |Remote build only.
 |===
 
-The executable started in 0.11 to 0.30 seconds in each test.
-The run lasted 3 minutes 10 seconds, and `native-image` took 63 seconds of it.
-The peak resident memory of `native-image` was 5.12 GB.
-The executable is 102,083,640 bytes.
+The executable started in 0.13 to 0.25 seconds in each test.
+The run lasted 3 minutes 37 seconds, and `native-image` took 64 seconds of it.
+The peak resident memory of `native-image` was 5.14 GB.
+The executable is 104,541,240 bytes.
 
 The remote build ran natively too, with `-Dfpsot.app.mode=remote` added to the command.
 Its executable holds the client module, and the server of the tests is the JVM test image.
 `RemoteModeIT`, `RemoteModeNoUrlIT`, `CompositionIT` and the remote Cucumber scenarios passed: 8 tests, none failed.
 The file `remote-run.txt` of the build record holds the counts and timings.
+These remote native figures come from the previous head of the branch, before the identity changes.
+The native remote run was not repeated, and the JVM remote run passed on the current head.
 
 The first native build failed in the analysis phase.
 Three classes held a static `SecureRandom`, and Quarkus initializes application classes at build time.
@@ -574,7 +586,7 @@ Each row ends with the change that the patch of the capability specification sho
 
 |CAP-500
 |Confirmed on semantics, open on cost
-|Changed. The transaction tests show that `FilingService` runs each call with `REQUIRES_NEW` and that the six provider types join that transaction. The pool cost was not measured.
+|Changed. The transaction tests show that `FilingService` runs each call with `REQUIRES_NEW` and that the seven provider types join that transaction. The pool cost was not measured.
 |Apply `REQUIRES_NEW` to the port only and let provider types join the caller transaction. Keep the cost open.
 
 |CAP-502
@@ -586,6 +598,11 @@ Each row ends with the change that the patch of the capability specification sho
 |Confirmed by the specification of the REST client
 |Not run. The client carries `@Timeout`, `@CircuitBreaker` and `@Retry`, the last on idempotent calls only. A test checks that the annotations are present, and no test exercised their effect.
 |Cite the MicroProfile Rest Client 4.0 specification.
+
+|New, beside CAP-500 to CAP-503
+|Not in the research
+|The first review found the actor and its roles read from the request body. The fix reads them from the Quarkus `SecurityIdentity`, and every route needs an identity. In remote mode the client sends the `Authorization` header of the incoming request.
+|Add a rule: a capability takes the actor from the security identity, never from the request body, and a remote adapter forwards the credentials.
 
 |CAP-505
 |Wording to change
@@ -646,7 +663,6 @@ Each row ends with the change that the patch of the capability specification sho
 The proof also found issues for sibling specifications:
 
 * API-019 asks for the base path in the `servers` entry, and the document has none.
-* API-032 has no problem type for 503, so `RegistryUnavailableException` answers 500.
 * The checker of REG-102 refuses the `state.changed` event of a destruction that the rule requires.
 * REG-024 states no allowed transitions of payment and review statuses.
 * OBS-071 has no scheme for the activity key of a business record.

@@ -8,7 +8,7 @@ An abstract method added to a provider type is a major change.
 
 == Provider types
 
-Six provider types live in the API module.
+Seven provider types live in the API module.
 The runtime module gives each one a default, exposed as a `@DefaultBean` with `@Priority(1000)`.
 Each default carries the qualifier `@Identifier("registry")`, and a replacement carries it too.
 
@@ -32,6 +32,10 @@ Each default carries the qualifier `@Identifier("registry")`, and a replacement 
 |Allows or denies an action of an actor on a resource.
 |`DenyByDefaultAuthorization`, which allows the actors of `fpsot.registry.authorization.allow-actors` and the role `registrar`.
 
+|`CurrentActor`
+|Gives the actor of the request and its roles.
+|`SecurityIdentityActor`, which reads the principal and the roles of the Quarkus `SecurityIdentity`.
+
 |`EventPublisher`
 |Publishes the events of a register.
 |`OutboxEventPublisher`, which writes each event to `registry.outbox_event`.
@@ -49,7 +53,7 @@ Each default carries the qualifier `@Identifier("registry")`, and a replacement 
 Other capabilities call it, and the capability ships both of its implementations: the embedded adapter and the client.
 Each of its operations runs in its own transaction, with `@Transactional(REQUIRES_NEW)`, under CAP-500.
 
-The six provider types are not ports.
+The seven provider types are not ports.
 Their implementations join the transaction of the port operation that calls them.
 A replacement `EventPublisher` therefore writes inside the transaction that completes the filing.
 It should write to an outbox, never to a broker directly.
