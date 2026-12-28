@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 
 import org.fpsot.psc.registry.model.Asset;
@@ -38,16 +39,27 @@ class JpaVersionStore implements VersionStore {
     private static final List<String> TABLES = List.of("AssetVersionEntity", "OwnerGroupVersionEntity",
             "EntitlementVersionEntity", "EncumbranceVersionEntity", "DestroyedRowEntity");
 
-    private final EntityManager em;
+    private final Instance<EntityManager> em;
+    private volatile EntityManager resolved;
 
-    JpaVersionStore(@PersistenceUnit("registry") EntityManager em) {
+    JpaVersionStore(@PersistenceUnit("registry") Instance<EntityManager> em) {
         this.em = em;
+    }
+
+    /** Looks the persistence unit up on first use, so that the bean exists while the unit is inactive. */
+    private EntityManager em() {
+        EntityManager e = resolved;
+        if (e == null) {
+            e = em.get();
+            resolved = e;
+        }
+        return e;
     }
 
     @Override
     public void replace(String registerCode, List<RowVersion> versions, Instant recordedAt) {
         for (String table : TABLES) {
-            em.createQuery("delete from " + table + " v where v.registerCode = :r").setParameter("r", registerCode)
+            em().createQuery("delete from " + table + " v where v.registerCode = :r").setParameter("r", registerCode)
                     .executeUpdate();
         }
         Map<String, Integer> numbers = new HashMap<>();
@@ -75,7 +87,7 @@ class JpaVersionStore implements VersionStore {
                 r.extensions = entity.extensions() == null || entity.extensions().extra().isEmpty() ? null
                         : Json.write(entity.extensions().extra());
             }
-            em.persist(e);
+            em().persist(e);
         }
     }
 

@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.runtime;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.constructors;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaConstructor;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -174,6 +176,28 @@ class ArchitectureTest {
                     }
                 }).check(RUNTIME);
         noClasses().should().dependOnClassesThat().haveFullyQualifiedName("jakarta.ws.rs.DELETE").check(RUNTIME);
+    }
+
+    /**
+     * CAP-405 and CAP-501: no bean receives the persistence unit or the datasource {@code registry} directly.
+     *
+     * <p>
+     * Quarkus fails the startup when an inactive bean is injected directly, and a remote-mode assembly has no registry
+     * database. The beans take an {@code Instance} and look it up on use.
+     */
+    @Test
+    void noBeanReceivesThePersistenceUnitOrTheDatasourceDirectly() {
+        constructors().should(new ArchCondition<JavaConstructor>("take no EntityManager or DataSource parameter") {
+            @Override
+            public void check(JavaConstructor c, ConditionEvents events) {
+                for (JavaClass type : c.getRawParameterTypes()) {
+                    if (type.isAssignableTo(jakarta.persistence.EntityManager.class)
+                            || type.isAssignableTo(javax.sql.DataSource.class)) {
+                        events.add(SimpleConditionEvent.violated(c, c.getFullName() + " takes " + type.getName()));
+                    }
+                }
+            }
+        }).check(RUNTIME);
     }
 
     /** The rules above see the classes of the module, not an empty import. */

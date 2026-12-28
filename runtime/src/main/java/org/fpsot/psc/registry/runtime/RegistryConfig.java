@@ -15,11 +15,26 @@ import io.smallrye.config.WithDefault;
  * The run-time settings of the registry capability, under the prefix {@code fpsot.registry} (CAP-407, COD-203).
  *
  * <p>
- * The build-time setting {@code fpsot.registry.mode} belongs to the deployment module, on the same prefix.
+ * It is the only mapping on the prefix, so that an unknown key fails the startup. A build-time root on the same prefix
+ * would make Quarkus ignore every unknown key under it. The one build-time key, {@code mode}, is therefore declared
+ * here too.
  */
 @ConfigMapping(prefix = "fpsot.registry")
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 public interface RegistryConfig {
+
+    /**
+     * The mode of the filing service port: {@code embedded} or {@code remote} (CAP-501).
+     *
+     * <p>
+     * The build reads it: {@code embedded} builds the local adapter, and {@code remote} leaves it out for the client
+     * module. A value given at run time has no effect; it is mapped here so that the validation of the prefix accepts
+     * the key.
+     *
+     * @return the mode that the build used, when the run time sees the same configuration
+     */
+    @WithDefault("embedded")
+    String mode();
 
     /**
      * The location of the registry profiles.

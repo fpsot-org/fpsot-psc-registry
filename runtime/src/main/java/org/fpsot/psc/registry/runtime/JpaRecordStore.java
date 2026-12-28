@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 
 import org.fpsot.psc.registry.model.Extract;
@@ -19,10 +20,21 @@ import io.quarkus.hibernate.orm.PersistenceUnit;
 @ApplicationScoped
 class JpaRecordStore implements RecordStore {
 
-    private final EntityManager em;
+    private final Instance<EntityManager> em;
+    private volatile EntityManager resolved;
 
-    JpaRecordStore(@PersistenceUnit("registry") EntityManager em) {
+    JpaRecordStore(@PersistenceUnit("registry") Instance<EntityManager> em) {
         this.em = em;
+    }
+
+    /** Looks the persistence unit up on first use, so that the bean exists while the unit is inactive. */
+    private EntityManager em() {
+        EntityManager e = resolved;
+        if (e == null) {
+            e = em.get();
+            resolved = e;
+        }
+        return e;
     }
 
     @Override
@@ -34,12 +46,12 @@ class JpaRecordStore implements RecordStore {
         e.executedAt = search.executedAt();
         e.lastFilingSequence = search.lastFilingSequence();
         e.document = Json.write(search);
-        em.persist(e);
+        em().persist(e);
     }
 
     @Override
     public Optional<SearchRecord> search(String id) {
-        return Optional.ofNullable(em.find(SearchRecordEntity.class, UUID.fromString(id)))
+        return Optional.ofNullable(em().find(SearchRecordEntity.class, UUID.fromString(id)))
                 .map(e -> Json.read(e.document, SearchRecord.class));
     }
 
@@ -53,12 +65,12 @@ class JpaRecordStore implements RecordStore {
         e.salt = salt.clone();
         e.commitment = commitment;
         e.document = Json.write(extract);
-        em.persist(e);
+        em().persist(e);
     }
 
     @Override
     public Optional<Extract> extract(String id) {
-        return Optional.ofNullable(em.find(ExtractEntity.class, UUID.fromString(id)))
+        return Optional.ofNullable(em().find(ExtractEntity.class, UUID.fromString(id)))
                 .map(e -> Json.read(e.document, Extract.class));
     }
 
@@ -71,6 +83,6 @@ class JpaRecordStore implements RecordStore {
         e.type = row.type();
         e.payload = row.payload();
         e.createdAt = row.createdAt();
-        em.persist(e);
+        em().persist(e);
     }
 }
