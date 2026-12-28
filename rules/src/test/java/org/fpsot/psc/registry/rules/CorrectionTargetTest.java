@@ -111,6 +111,73 @@ class CorrectionTargetTest {
         assertInstanceOf(Rejected.class, CorrectionCheck.check(transfer, Optional.of(renewal), Map.of()));
     }
 
+    /** The transfer of the fixture with some slots changed, such as its status or its register. */
+    private Filing transferWith(String slot, String value) {
+        ObjectNode node = (ObjectNode) Fixtures.tree("filings/02-ownership-transfer.json");
+        node.put(slot, value);
+        try {
+            return Canonical.reader().treeToValue(node, Filing.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void aFilingOfAnotherRegisterIsRejected() {
+        // REG-040: the replay of a register takes its own filings only, so it could never apply this correction.
+        Filing elsewhere = transferWith("registerCode", "other-register");
+        String why = reason(CorrectionCheck.check(correctionOf(elsewhere.id()), Optional.of(elsewhere), TOMBSTONES));
+        assertTrue(why.contains("register other-register"), why);
+    }
+
+    @Test
+    void aRejectedFilingIsRejected() {
+        // REG-040: a filing without the status completed never changes the replay, so neither may its correction.
+        Filing rejected = transferWith("processingStatus", "rejected");
+        String why = reason(CorrectionCheck.check(correctionOf(rejected.id()), Optional.of(rejected), TOMBSTONES));
+        assertTrue(why.contains("rejected"), why);
+    }
+
+    @Test
+    void aWithdrawnFilingIsRejected() {
+        Filing withdrawn = transferWith("processingStatus", "withdrawn");
+        String why = reason(CorrectionCheck.check(correctionOf(withdrawn.id()), Optional.of(withdrawn), TOMBSTONES));
+        assertTrue(why.contains("withdrawn"), why);
+    }
+
+    @Test
+    void aCorrectionOfACorrectionIsRejected() {
+        // REG-027 is silent on a correction of a correction; the replay of REG-040 resolves one step only.
+        Filing first = correctionOf(transfer.id(), 3);
+        ObjectNode node = (ObjectNode) Fixtures.tree("filings/05-filing-correction.json");
+        node.put("id", "019a1b2c-3d4e-7f05-8a05-000000000509");
+        node.put("corrects", first.id());
+        node.put("sequence", 7);
+        Filing second;
+        try {
+            second = Canonical.reader().treeToValue(node, Filing.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        String why = reason(CorrectionCheck.check(second, Optional.of(first), TOMBSTONES));
+        assertTrue(why.contains("is itself a correction"), why);
+    }
+
+    @Test
+    void theTombstoneOfACorrectionIsRejected() {
+        // Fixture 03, a correction that destruction 04 destroyed, has sequence 3: below 5, but a correction.
+        String why = reason(CorrectionCheck.check(correctionOf(DESTROYED_CORRECTION, 5), Optional.empty(), TOMBSTONES));
+        assertTrue(why.contains("is itself a correction"), why);
+    }
+
+    @Test
+    void aDestructionIsRejected() {
+        Filing destruction = Fixtures.filing("04-destruction-order");
+        String why = reason(CorrectionCheck.check(correctionOf(destruction.id(), 5), Optional.of(destruction),
+                TOMBSTONES));
+        assertTrue(why.contains("category destruction"), why);
+    }
+
     @Test
     void correctionWithoutSequenceYetIsCheckedOnTheTargetOnly() throws JsonProcessingException {
         ObjectNode node = (ObjectNode) Fixtures.tree("filings/05-filing-correction.json");
