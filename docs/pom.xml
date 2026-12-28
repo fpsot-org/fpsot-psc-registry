@@ -23,4 +23,38 @@
     <fpsot.native>jvm-only</fpsot.native>
     <maven.deploy.skip>true</maven.deploy.skip>
   </properties>
+
+  <dependencies>
+    <!-- Builds this module after the extension, so that the configuration model of the runtime module exists. -->
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-deployment</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- CAP-803: the configuration reference, generated from the configuration model that the extension
+           processor writes when the runtime module compiles. The version comes from the plugin management of
+           the parent, which follows quarkus.version. -->
+      <plugin>
+        <groupId>io.quarkus</groupId>
+        <artifactId>quarkus-config-doc-maven-plugin</artifactId>
+        <extensions>true</extensions>
+        <executions>
+          <execution>
+            <id>default-generate-config-doc</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>generate-config-doc</goal>
+            </goals>
+            <configuration>
+              <targetDirectory>${project.basedir}/modules/ROOT/partials/config/</targetDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

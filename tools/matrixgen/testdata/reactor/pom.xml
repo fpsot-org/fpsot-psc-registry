@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <artifactId>fpsot-psc-example-parent</artifactId>
+  <properties>
+    <quarkus.platform.version>3.40.2.1</quarkus.platform.version>
+  </properties>
+  <modules>
+    <module>runtime</module>
+    <module>bom</module>
+    <module>app</module>
+  </modules>
+  <profiles>
+    <profile>
+      <id>docs</id>
+      <modules>
+        <module>docs</module>
+      </modules>
+    </profile>
+  </profiles>
+</project>

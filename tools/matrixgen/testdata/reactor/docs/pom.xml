@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <artifactId>fpsot-psc-example-docs</artifactId>
+  <properties>
+    <fpsot.native>jvm-only</fpsot.native>
+    <maven.deploy.skip>true</maven.deploy.skip>
+  </properties>
+</project>

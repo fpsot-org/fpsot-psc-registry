@@ -1,0 +1,287 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-mode]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-mode[`+++fpsot.registry.mode+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.mode+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The mode of the filing service port: `embedded` or `remote` (CAP-501).
+
+The build reads it: `embedded` builds the local adapter, and `remote` leaves it out for the client module. A value given at run time has no effect; it is mapped here so that the validation of the prefix accepts the key.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_MODE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_MODE+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++embedded+++`
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-profiles-location]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-profiles-location[`+++fpsot.registry.profiles-location+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.profiles-location+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The location of the registry profiles.
+
+A `classpath:` prefix reads resources, and anything else reads a directory. The directory holds one YAML file per profile, and the `core` profile is required.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_PROFILES_LOCATION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_PROFILES_LOCATION+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++classpath:fpsot/registry/profiles/+++`
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-packs-location]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-packs-location[`+++fpsot.registry.packs-location+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.packs-location+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The location of the domain packs.
+
+A `classpath:` prefix reads resources, and anything else reads a directory. A pack is read from the file `<code>.yaml`.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_PACKS_LOCATION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_PACKS_LOCATION+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++classpath:fpsot/registry/packs/+++`
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-register-codes]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-register-codes[`+++fpsot.registry.register-codes+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.register-codes+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The codes of the registers that this application keeps.
+
+Each code must be declared by one of the profiles.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_REGISTER_CODES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_REGISTER_CODES+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|`+++pleasure-craft-licenses+++`
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-parties-file]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-parties-file[`+++fpsot.registry.parties-file+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.parties-file+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The file of the parties that the local party directory knows.
+
+A `classpath:` prefix reads a resource, and anything else reads a file. The default is the synthetic party file of the fixtures.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_PARTIES_FILE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_PARTIES_FILE+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++classpath:fpsot/registry/parties.json+++`
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-events-export-dir]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-events-export-dir[`+++fpsot.registry.events-export-dir+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.events-export-dir+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The directory where the events are exported as CloudEvents JSON files.
+
+When it is not set, the events stay in the outbox table.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_EVENTS_EXPORT_DIR+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_EVENTS_EXPORT_DIR+++`
+endif::add-copy-button-to-env-var[]
+--
+|path
+|
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-clock]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-clock[`+++fpsot.registry.clock+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.clock+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The clock of the register.
+
+The value `system` reads the system clock. The value `fixed` starts at `clock-fixed-at` and moves only when a test sets it (TST-029). It is for test builds only: the deployment module fails the build when `fixed` is set in the `prod` profile.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_CLOCK+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_CLOCK+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`system`, `fixed`
+|`+++system+++`
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-clock-fixed-at]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-clock-fixed-at[`+++fpsot.registry.clock-fixed-at+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.clock-fixed-at+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The instant at which a fixed clock starts.
+
+It is read only when `clock` is `fixed`, and it is then required.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_CLOCK_FIXED_AT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_CLOCK_FIXED_AT+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Instant.html[Instant]
+|
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-base-path]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-base-path[`+++fpsot.registry.base-path+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.base-path+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The base path of the REST resources of the capability.
+
+The CloudEvents source of each event is this path followed by `/v1/filings`.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_BASE_PATH+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_BASE_PATH+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++/registry+++`
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-log-domain]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-log-domain[`+++fpsot.registry.log-domain+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.log-domain+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The domain that names the shards of the transparency log.
+
+A shard is named `<domain>/<register>-<year>` under LOG-032.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_LOG_DOMAIN+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_LOG_DOMAIN+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++registry.example.org+++`
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-authorization-allow-actors]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-authorization-allow-actors[`+++fpsot.registry.authorization.allow-actors+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.authorization.allow-actors+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The ids of the actors that may act on every filing.
+
+An actor with the role `registrar` may act too. The default list is empty.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_AUTHORIZATION_ALLOW_ACTORS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_AUTHORIZATION_ALLOW_ACTORS+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|
+
+a| [[fpsot-psc-registry-runtime_fpsot-registry-decisions-refuse-filing-types]] [.property-path]##link:#fpsot-psc-registry-runtime_fpsot-registry-decisions-refuse-filing-types[`+++fpsot.registry.decisions.refuse-filing-types+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++fpsot.registry.decisions.refuse-filing-types+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The filing types whose eligibility the local decision service refuses.
+
+It serves tests of a refused decision; the default list is empty.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++FPSOT_REGISTRY_DECISIONS_REFUSE_FILING_TYPES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++FPSOT_REGISTRY_DECISIONS_REFUSE_FILING_TYPES+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|
+
+|===
+
