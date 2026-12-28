@@ -1,9 +1,6 @@
 # Build output
 target/
 
-# Local scratch
-.superpowers/
-
 # IDE files
 .idea/
 *.iml
