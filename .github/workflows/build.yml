@@ -245,7 +245,8 @@ jobs:
 
   lint-files:
     if: github.event.action != 'edited'
-    # COD-014, CAP-603: SPDX headers and the native declaration of every POM.
+    # COD-014, COD-015, CAP-603: SPDX headers, ShellCheck on the scripts, and the native
+    # declaration of every POM.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -255,6 +256,11 @@ jobs:
       - name: xmllint
         run: command -v xmllint || { sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils; }
       - run: bash scripts/check-spdx.sh
+      # The ShellCheck of the runner image; the log names its version.
+      - name: ShellCheck
+        run: |
+          shellcheck --version
+          shellcheck scripts/*.sh model/test-model.sh
       - run: bash scripts/check-native-property.sh
 
   matrix-check:

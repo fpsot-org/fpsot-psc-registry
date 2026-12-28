@@ -88,6 +88,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      # The native builder runs in Podman, through its service socket as in native.yml.
+      - name: Podman socket
+        if: matrix.kind == 'native'
+        run: |
+          sock="$RUNNER_TEMP/podman.sock"
+          nohup podman system service --time=0 "unix://$sock" >"$RUNNER_TEMP/podman-service.log" 2>&1 &
+          for _ in $(seq 1 30); do [ -S "$sock" ] && break; sleep 1; done
+          test -S "$sock"
+          echo "DOCKER_HOST=unix://$sock" >> "$GITHUB_ENV"
       - name: Build and push the ${{ matrix.kind }} image
         env:
           ARGS: ${{ matrix.args }}

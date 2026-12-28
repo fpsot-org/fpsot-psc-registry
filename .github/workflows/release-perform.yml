@@ -10,7 +10,7 @@
 #   4. github-release: the GitHub release with the three files.
 #   5. central: publishes to Maven Central (CAP-700), only while the repository variable
 #      CENTRAL_NAMESPACE_VERIFIED is true. Until then it is skipped; once the variable is true,
-#      "Re-run all jobs" on the run of the tag publishes it.
+#      re-running the skipped central job of the run of the tag publishes it.
 # The reference assembly app, the notice capability under app/notice and docs are never
 # published (CAP-308); PUBLISHED leaves them out of every build here.
 name: release-perform

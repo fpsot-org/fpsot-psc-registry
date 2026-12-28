@@ -19,7 +19,7 @@ from gherkin.parser import Parser
 from gherkin.token_scanner import TokenScanner
 
 QUOTED = re.compile(r'"([^"]*)"')
-RULE_TAG = re.compile(r"^@(CAP|REG|TST|[a-z0-9-]+-[0-9]{3})")
+RULE_TAG = re.compile(r"^@((CAP|REG|TST)-[0-9]{3}|[a-z0-9-]+-[0-9]{3})$")
 failures = []
 
 
