@@ -222,14 +222,26 @@ public class CapabilitySteps {
     @Quand("le flux de travail de publication lit le POM de chaque module")
     public void readsEveryPom() throws IOException {
         try (Stream<Path> poms = Files.walk(repository())) {
+            // As scripts/check-native-property.sh: build output, test data and dot-directories are no modules.
             for (Path pom : poms.filter(p -> p.getFileName().toString().equals("pom.xml"))
-                    .filter(p -> !p.toString().contains("/target/")).toList()) {
+                    .filter(p -> module(repository().relativize(p))).toList()) {
                 String text = Files.readString(pom);
                 boolean root = pom.getParent().equals(repository());
                 long declared = Stream.of("<fpsot.native.since>", "<fpsot.native>").filter(text::contains).count();
                 assertEquals(root ? 0 : 1, declared, "CAP-603 in " + repository().relativize(pom));
             }
         }
+    }
+
+    private static boolean module(Path relative) {
+        for (Path part : relative) {
+            String name = part.toString();
+            if (name.startsWith(".") || name.equals("target") || name.equals("testdata")
+                    || name.equals("node_modules")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Then("it runs {string} natively for {string} and not for {string}")

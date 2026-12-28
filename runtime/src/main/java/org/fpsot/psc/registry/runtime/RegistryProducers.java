@@ -8,6 +8,7 @@ import jakarta.inject.Singleton;
 
 import org.fpsot.psc.registry.api.AuthorizationEngine;
 import org.fpsot.psc.registry.api.Clock;
+import org.fpsot.psc.registry.api.CurrentActor;
 import org.fpsot.psc.registry.api.DecisionService;
 import org.fpsot.psc.registry.api.EventPublisher;
 import org.fpsot.psc.registry.api.FilingService;
@@ -72,6 +73,14 @@ class RegistryProducers {
     @Priority(DEFAULT_PRIORITY)
     @Identifier("registry")
     AuthorizationEngine authorizationEngine(DenyByDefaultAuthorization local) {
+        return local;
+    }
+
+    @Produces
+    @DefaultBean
+    @Priority(DEFAULT_PRIORITY)
+    @Identifier("registry")
+    CurrentActor currentActor(SecurityIdentityActor local) {
         return local;
     }
 

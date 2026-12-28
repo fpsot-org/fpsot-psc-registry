@@ -40,7 +40,7 @@ class PublicViewTest {
                 new IdempotencyKey("k-1"))).stored();
         fx.clock.set(Instant.parse("2026-06-10T16:00:00Z"));
         service.complete(new FilingId(received.id()), new IdempotencyKey("c-1"),
-                new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null));
+                new CompletionRequest(ProcessingStatus.COMPLETED, null));
         fx.clock.set(Instant.parse("2026-08-10T15:00:00Z"));
     }
 

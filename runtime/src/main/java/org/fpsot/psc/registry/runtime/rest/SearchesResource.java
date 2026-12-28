@@ -26,8 +26,10 @@ import org.fpsot.psc.registry.runtime.RegistryCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import io.quarkus.arc.properties.IfBuildProperty;
+import io.quarkus.security.Authenticated;
 
 /** The searches of a register, each kept as a search record (API-049, REG-080). */
+@Authenticated
 @Path("/registry/v1/registers/{registerCode}/searches")
 @IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
 public class SearchesResource {

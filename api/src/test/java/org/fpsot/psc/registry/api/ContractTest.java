@@ -14,7 +14,6 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 import org.fpsot.psc.registry.event.RegistryEvent;
@@ -29,8 +28,6 @@ import org.junit.jupiter.api.Test;
  * Tests the idempotency marks of the ports and the checks of the request and result records.
  */
 class ContractTest {
-
-    private static final Actor REGISTRAR = new Actor("acct-registrar", Set.of("registrar"));
 
     @Test
     void theFilingServiceMarksEachOperation() {
@@ -80,13 +77,13 @@ class ContractTest {
     @Test
     void aCompletionAsksForCompletedOrRejectedAndARejectionForAReason() {
         assertThrows(IllegalArgumentException.class,
-                () -> new CompletionRequest(ProcessingStatus.IN_PROGRESS, REGISTRAR, null));
+                () -> new CompletionRequest(ProcessingStatus.IN_PROGRESS, null));
         assertThrows(IllegalArgumentException.class,
-                () -> new CompletionRequest(ProcessingStatus.WITHDRAWN, REGISTRAR, null));
+                () -> new CompletionRequest(ProcessingStatus.WITHDRAWN, null));
         assertThrows(IllegalArgumentException.class,
-                () -> new CompletionRequest(ProcessingStatus.REJECTED, REGISTRAR, " "));
-        assertThrows(NullPointerException.class, () -> new CompletionRequest(ProcessingStatus.COMPLETED, null, null));
-        assertEquals(REGISTRAR, new CompletionRequest(ProcessingStatus.COMPLETED, REGISTRAR, null).actor());
+                () -> new CompletionRequest(ProcessingStatus.REJECTED, " "));
+        assertThrows(NullPointerException.class, () -> new CompletionRequest(null, null));
+        assertEquals(ProcessingStatus.COMPLETED, new CompletionRequest(ProcessingStatus.COMPLETED, null).target());
     }
 
     @Test
@@ -106,7 +103,7 @@ class ContractTest {
         FilingAuthority ownBehalf = new FilingAuthority(AuthorityKind.OWN_BEHALF, null, null, null);
         FilingRequest request = FilingRequest
                 .builder("pleasure-craft-licenses", "ownership-transfer", FilingCategory.CHANGE,
-                        Instant.parse("2026-06-10T16:00:00Z"), "acct-3e90b5", "019a1b2c-3d4e-7f01-8a01-000000000102",
+                        Instant.parse("2026-06-10T16:00:00Z"), "019a1b2c-3d4e-7f01-8a01-000000000102",
                         ownBehalf)
                 .id("019a1b2c-3d4e-7f05-8a05-000000000502")
                 .parties(List.of(new FilingParty("019a1b2c-3d4e-7f01-8a01-000000000102", "new-owner")))
@@ -124,7 +121,7 @@ class ContractTest {
     void aClientIdIsAUuidVersion7() {
         FilingAuthority ownBehalf = new FilingAuthority(AuthorityKind.OWN_BEHALF, null, null, null);
         FilingRequest.Builder builder = FilingRequest.builder("pleasure-craft-licenses", "ownership-transfer",
-                FilingCategory.CHANGE, Instant.parse("2026-06-10T16:00:00Z"), "acct-3e90b5",
+                FilingCategory.CHANGE, Instant.parse("2026-06-10T16:00:00Z"),
                 "019a1b2c-3d4e-7f01-8a01-000000000102", ownBehalf);
 
         assertThrows(IllegalArgumentException.class,

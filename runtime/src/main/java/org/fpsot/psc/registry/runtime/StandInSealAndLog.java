@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.runtime;
 
+import java.io.IOException;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 
@@ -14,6 +16,7 @@ import org.fpsot.psc.registry.api.Seal;
 import org.fpsot.psc.registry.api.SealAndLog;
 import org.fpsot.psc.registry.model.Checkpoint;
 import org.fpsot.psc.registry.model.Filing;
+import org.fpsot.psc.registry.rules.Canonical;
 import org.fpsot.psc.registry.rules.Commitment;
 import org.fpsot.psc.registry.rules.MerkleTree;
 
@@ -57,9 +60,20 @@ public class StandInSealAndLog implements SealAndLog {
         byte[] salt = new byte[Seal.MIN_SALT_LENGTH];
         SecureRandoms.RANDOM.nextBytes(salt);
         String commitment = Commitment.of(salt, canonical).hex();
-        String shard = catalog.shard(filing.registerCode(), clock.now());
+        // The leaf goes to the shard of the completion instant of the sealed filing, the instant that the register read
+        // under its lock, never a second reading of the clock (REG-030).
+        String shard = catalog.shard(filing.registerCode(), completedAt(canonical));
         long index = chain.appendLeaf(shard, commitment, filingId);
         return new Seal(salt, commitment, shard + "/" + index);
+    }
+
+    private Instant completedAt(byte[] canonical) {
+        try {
+            Instant at = Canonical.reader().readValue(canonical, Filing.class).completedAt();
+            return at != null ? at : clock.now();
+        } catch (IOException e) {
+            throw new IllegalArgumentException("the sealed bytes are not a filing", e);
+        }
     }
 
     @Override

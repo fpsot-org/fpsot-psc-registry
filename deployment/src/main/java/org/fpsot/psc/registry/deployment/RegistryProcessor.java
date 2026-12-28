@@ -16,6 +16,7 @@ import org.fpsot.psc.registry.api.EventPublisher;
 import org.fpsot.psc.registry.api.FilingService;
 import org.fpsot.psc.registry.api.PartyDirectory;
 import org.fpsot.psc.registry.api.SealAndLog;
+import org.fpsot.psc.registry.runtime.RegistryRecorder;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 
@@ -25,6 +26,8 @@ import io.quarkus.arc.deployment.ValidationPhaseBuildItem;
 import io.quarkus.arc.deployment.ValidationPhaseBuildItem.ValidationErrorBuildItem;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
+import io.quarkus.deployment.annotations.ExecutionTime;
+import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.IndexDependencyBuildItem;
@@ -88,6 +91,20 @@ public class RegistryProcessor {
 
     /** Creates the processor; Quarkus calls it when it loads the build steps. */
     public RegistryProcessor() {
+    }
+
+    /**
+     * Records the startup check of remote mode: without the address of the registry, the assembly fails to start
+     * (CAP-203).
+     *
+     * @param recorder the recorder of the runtime module
+     */
+    @BuildStep
+    @Record(ExecutionTime.RUNTIME_INIT)
+    void checkRemoteClient(RegistryRecorder recorder) {
+        if (REMOTE.equals(mode())) {
+            recorder.checkRemoteClient();
+        }
     }
 
     @BuildStep

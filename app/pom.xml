@@ -259,6 +259,26 @@
       <properties>
         <quarkus.profile>test</quarkus.profile>
       </properties>
+      <dependencies>
+        <!-- The synthetic users of the tests and Basic authentication, in the test build only: the
+             prod build ships no user and no mechanism. The registry takes the actor from the
+             identity (REG-025). -->
+        <dependency>
+          <groupId>io.quarkus</groupId>
+          <artifactId>quarkus-elytron-security-properties-file</artifactId>
+        </dependency>
+      </dependencies>
+      <build>
+        <resources>
+          <resource>
+            <directory>src/main/resources</directory>
+          </resource>
+          <!-- application-test.properties: the users of the test profile. -->
+          <resource>
+            <directory>src/test-build/resources</directory>
+          </resource>
+        </resources>
+      </build>
     </profile>
     <profile>
       <!-- The native build of the assembly (demonstration 7): -Dnative also activates the native profile

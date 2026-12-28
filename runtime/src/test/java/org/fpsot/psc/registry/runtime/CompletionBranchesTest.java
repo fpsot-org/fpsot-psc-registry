@@ -41,8 +41,7 @@ class CompletionBranchesTest {
 
     private static final String ENTITLEMENT = "019a1b2c-3d4e-7f04-8a04-000000000401";
     private static final String OWNER_GROUP = "019a1b2c-3d4e-7f03-8a03-000000000301";
-    private static final CompletionRequest COMPLETE = new CompletionRequest(ProcessingStatus.COMPLETED,
-            ServiceFixture.REGISTRAR, null);
+    private static final CompletionRequest COMPLETE = new CompletionRequest(ProcessingStatus.COMPLETED, null);
 
     private final ServiceFixture fx = new ServiceFixture();
 
@@ -83,8 +82,7 @@ class CompletionBranchesTest {
         Filing f = submit(service, ServiceFixture.licenseIssue(), "k-1");
 
         Filing rejected = assertInstanceOf(CompletionResult.Rejected.class, service.complete(new FilingId(f.id()),
-                new IdempotencyKey("c-1"), new CompletionRequest(ProcessingStatus.REJECTED, ServiceFixture.REGISTRAR,
-                        "no bill of sale")))
+                new IdempotencyKey("c-1"), new CompletionRequest(ProcessingStatus.REJECTED, "no bill of sale")))
                 .filing();
 
         byte[] sealed = fx.stores.sealed.get(rejected.id());

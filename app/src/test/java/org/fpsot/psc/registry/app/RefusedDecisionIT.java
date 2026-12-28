@@ -59,7 +59,7 @@ class RefusedDecisionIT {
         List<String> out = new ArrayList<>();
         try (Connection c = PostgresResource.connect();
                 Statement s = c.createStatement();
-                ResultSet r = s.executeQuery("SELECT type FROM registry.outbox_event ORDER BY created_at, id")) {
+                ResultSet r = s.executeQuery("SELECT type FROM registry.outbox_event ORDER BY seq")) {
             while (r.next()) {
                 out.add(r.getString(1));
             }

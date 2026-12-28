@@ -34,19 +34,45 @@ final class ServiceFixture {
     static final Actor REGISTRAR = new Actor("acct-registrar", Set.of("registrar"));
 
     final InMemoryStores stores = new InMemoryStores();
-    final SettableClock clock = new SettableClock(SUBMITTED);
+    SettableClock clock = new SettableClock(SUBMITTED);
     final List<RegistryEvent> fired = new ArrayList<>();
     final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     RegistryCatalog catalog = RegistryCatalog.defaults();
     DecisionService decisions = request -> new DecisionResult.Decided(UuidV7.next(), "granted");
     AuthorizationEngine authorization = (actor, action, resource) -> actor.roles().contains("registrar");
+    /** The actor of the requests, as the security identity would give it; {@code null} for no identity. */
+    Actor actor = REGISTRAR;
+
+    /** A replay to use in place of the one of the rules module, or {@code null} for that one. */
+    Replayer replay;
+
+    /** Replays the filings of a register, as {@link LocalFilingService#replay} does. */
+    interface Replayer {
+        org.fpsot.psc.registry.rules.State replay(java.util.List<org.fpsot.psc.registry.model.Filing> held,
+                java.util.List<org.fpsot.psc.registry.model.Tombstone> tombstones);
+    }
 
     LocalFilingService service() {
         InMemoryPartyDirectory parties = InMemoryPartyDirectory.load(resource("fixtures/pleasure-craft/parties.json"));
         StandInSealAndLog seals = new StandInSealAndLog(stores, stores, catalog, clock);
         OutboxEventPublisher publisher = new OutboxEventPublisher(stores, catalog, clock);
+        if (replay != null) {
+            return new LocalFilingService(catalog, stores, stores, stores, stores, parties,
+                    request -> decisions.decide(request), seals,
+                    (a, action, resource) -> authorization.allow(a, action, resource),
+                    () -> java.util.Optional.ofNullable(actor), publisher, clock, fired::add,
+                    new RegistryMetrics(meters)) {
+                @Override
+                org.fpsot.psc.registry.rules.State replay(org.fpsot.psc.registry.model.DomainPack pack,
+                        java.time.ZoneId zone, java.util.List<org.fpsot.psc.registry.model.Filing> held,
+                        java.util.List<org.fpsot.psc.registry.model.Tombstone> tombstones) {
+                    return replay.replay(held, tombstones);
+                }
+            };
+        }
         return new LocalFilingService(catalog, stores, stores, stores, stores, parties, request -> decisions.decide(request),
-                seals, (actor, action, resource) -> authorization.allow(actor, action, resource), publisher, clock,
+                seals, (a, action, resource) -> authorization.allow(a, action, resource),
+                () -> java.util.Optional.ofNullable(actor), publisher, clock,
                 fired::add, new RegistryMetrics(meters));
     }
 
@@ -74,7 +100,7 @@ final class ServiceFixture {
             FilingChanges c = Canonical.reader().readValue(changes.getBytes(StandardCharsets.UTF_8),
                     FilingChanges.class);
             return FilingRequest.builder(REGISTER, "license-issue", FilingCategory.CHANGE,
-                    Instant.parse("2026-06-10T16:00:00Z"), "acct-3e90b5", ALEX,
+                    Instant.parse("2026-06-10T16:00:00Z"), ALEX,
                     new FilingAuthority(AuthorityKind.OWN_BEHALF, null, null, null))
                     .parties(List.of(new FilingParty(ALEX, "applicant")))
                     .changes(c).build();
@@ -94,7 +120,7 @@ final class ServiceFixture {
 
     /** A request of another type for Alex, on the base of the license issue. */
     static FilingRequest.Builder request(String filingType, FilingCategory category, Instant effectiveAt) {
-        return FilingRequest.builder(REGISTER, filingType, category, effectiveAt, "acct-3e90b5", ALEX,
+        return FilingRequest.builder(REGISTER, filingType, category, effectiveAt, ALEX,
                 new FilingAuthority(AuthorityKind.OWN_BEHALF, null, null, null))
                 .parties(List.of(new FilingParty(ALEX, "applicant")));
     }

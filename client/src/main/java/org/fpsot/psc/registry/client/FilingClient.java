@@ -12,6 +12,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 /**
@@ -27,6 +28,7 @@ import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
  * that is not idempotent carries the {@code Idempotency-Key} header (CAP-503).
  */
 @RegisterRestClient(configKey = "registry")
+@RegisterClientHeaders(AuthorizationPropagation.class)
 @Path("/registry/v1")
 @Produces({ MediaType.APPLICATION_JSON, FilingClient.PROBLEM_JSON })
 public interface FilingClient {
@@ -64,7 +66,7 @@ public interface FilingClient {
      *
      * @param filingId the filing id
      * @param key the idempotency key
-     * @param body the target status, the actor and the reason, as JSON
+     * @param body the target status and the reason, as JSON
      * @return 200 with the filing, or a problem
      */
     @POST
@@ -78,7 +80,7 @@ public interface FilingClient {
      *
      * @param filingId the filing id
      * @param key the idempotency key
-     * @param body the actor, as JSON
+     * @param body an empty JSON object; the actor is the identity of the request
      * @return 200 with the filing, or a problem
      */
     @POST

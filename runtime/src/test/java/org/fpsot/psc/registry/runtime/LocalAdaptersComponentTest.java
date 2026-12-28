@@ -39,6 +39,12 @@ class LocalAdaptersComponentTest {
         assertTrue(authorization.allow(new Actor("acct-clerk", Set.of()), "complete", filing));
         assertTrue(authorization.allow(new Actor("acct-x", Set.of("registrar")), "complete", filing));
         assertFalse(authorization.allow(new Actor("acct-x", Set.of()), "complete", filing));
+        // REG-012: a view above the public one needs the registrar role or the allow-list.
+        Resource agency = new Resource("view", "agency", "pleasure-craft-licenses");
+        assertFalse(authorization.allow(new Actor("EX-clerk", Set.of("clerk")), "view", agency));
+        assertTrue(authorization.allow(new Actor("EX-registrar", Set.of("registrar")), "view", agency));
+        assertTrue(authorization.allow(new Actor("EX-clerk", Set.of("clerk")), "view",
+                new Resource("view", "public", "pleasure-craft-licenses")));
     }
 
     @Test

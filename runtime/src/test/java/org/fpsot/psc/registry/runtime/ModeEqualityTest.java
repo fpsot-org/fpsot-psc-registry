@@ -64,9 +64,9 @@ class ModeEqualityTest {
     void aKeyReusedWithAnotherCompletionIsA422NamingTheFiling() {
         Filing f = submitted();
         service.complete(new FilingId(f.id()), KEY,
-                new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null));
+                new CompletionRequest(ProcessingStatus.COMPLETED, null));
         RegistryProblemException e = problem(() -> service.complete(new FilingId(f.id()), KEY,
-                new CompletionRequest(ProcessingStatus.REJECTED, ServiceFixture.REGISTRAR, "changed my mind")));
+                new CompletionRequest(ProcessingStatus.REJECTED, "changed my mind")));
         assertEquals(422, e.status());
         assertEquals(ProblemTypes.IDEMPOTENCY_KEY_REUSED, e.type());
         assertEquals(Map.of(ProblemMembers.FIRST_FILING_ID, f.id()), e.members());
@@ -78,7 +78,7 @@ class ModeEqualityTest {
         fx.stores.reserve(new FilingStore.KeyRecord(LocalFilingService.COMPLETE, f.id(), KEY.value(), "digest",
                 f.id(), false, ServiceFixture.SUBMITTED));
         RegistryProblemException e = problem(() -> service.complete(new FilingId(f.id()), KEY,
-                new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null)));
+                new CompletionRequest(ProcessingStatus.COMPLETED, null)));
         assertEquals(409, e.status());
         assertEquals(ProblemTypes.IDEMPOTENCY_KEY_IN_USE, e.type());
         assertEquals(Map.of(ProblemMembers.FIRST_FILING_ID, f.id()), e.members());

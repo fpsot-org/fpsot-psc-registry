@@ -29,8 +29,10 @@ import org.fpsot.psc.registry.runtime.RegistryCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import io.quarkus.arc.properties.IfBuildProperty;
+import io.quarkus.security.Authenticated;
 
 /** The extracts of a register, each sealed and kept (REG-082). */
+@Authenticated
 @Path("/registry/v1/registers/{registerCode}/extracts")
 @IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
 public class ExtractsResource {
@@ -70,8 +72,9 @@ public class ExtractsResource {
             for (JsonNode s : tree.path("subjects")) {
                 subjects.add(Bodies.convert(s, RowReference.class));
             }
-            ExtractRequest request = new ExtractRequest(registerCode, tree.path("extractType").asText(null),
-                    subjects, Bodies.convert(tree.path("view"), VisibilityClass.class),
+            ExtractRequest request = new ExtractRequest(registerCode,
+                    Bodies.required(tree, "extractType").asText(null), subjects,
+                    Bodies.convert(Bodies.required(tree, "view"), VisibilityClass.class),
                     tree.path("accessPolicy").asText(null), Bodies.instant(tree.path("validAt").asText(null)),
                     Bodies.instant(tree.path("recordedAt").asText(null)));
             Extract extract = filings.extract(request, new IdempotencyKey(key));

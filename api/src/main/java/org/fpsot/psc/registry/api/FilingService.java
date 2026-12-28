@@ -17,6 +17,11 @@ import org.fpsot.psc.registry.model.StateSnapshot;
  * No operation changes the content of a filing or deletes it (REG-104). Every operation states with
  * {@link Idempotent} whether a repeated call is safe, and every operation that is not takes an
  * {@link IdempotencyKey} (CAP-503). An implementation runs each operation in its own transaction (CAP-500).
+ *
+ * <p>
+ * No operation takes the actor from its caller. The actor and the roles are those of the security identity of the
+ * current request, through {@link CurrentActor}, in embedded and in remote mode (REG-025). An operation that needs an
+ * actor refuses to act without one.
  */
 public interface FilingService {
 
@@ -44,7 +49,7 @@ public interface FilingService {
      *
      * @param filingId the filing
      * @param key the idempotency key of the request
-     * @param request the final status asked for, with the registrar and the reason
+     * @param request the final status asked for and the reason
      * @return the result of the transition
      */
     @Idempotent(false)
@@ -54,15 +59,15 @@ public interface FilingService {
      * Withdraws a filing before its completion, by a change of processing status and never a deletion (REG-104).
      *
      * <p>
-     * Not idempotent: a second call finds the filing final and returns a {@link WithdrawResult.Refused}.
+     * Not idempotent: a second call finds the filing final and returns a {@link WithdrawResult.Refused}. The actor of
+     * the request may withdraw a filing that it submitted; any other actor needs the authorization engine.
      *
      * @param filingId the filing
      * @param key the idempotency key of the request
-     * @param actor the filer or the registrar who withdraws
      * @return the result of the withdrawal
      */
     @Idempotent(false)
-    WithdrawResult withdraw(FilingId filingId, IdempotencyKey key, Actor actor);
+    WithdrawResult withdraw(FilingId filingId, IdempotencyKey key);
 
     /**
      * Reads a filing, or its tombstone once destroyed (REG-027, REG-094).

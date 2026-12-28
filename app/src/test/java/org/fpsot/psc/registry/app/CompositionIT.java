@@ -38,7 +38,7 @@ class CompositionIT {
             assertEquals(1, PostgresResource.count("notice.flyway_schema_history WHERE success AND type = 'SQL'"));
             return;
         }
-        assertEquals(6, PostgresResource.count("registry.flyway_schema_history WHERE success AND type = 'SQL'"));
+        assertEquals(7, PostgresResource.count("registry.flyway_schema_history WHERE success AND type = 'SQL'"));
         assertEquals(1, PostgresResource.count("notice.flyway_schema_history WHERE success AND type = 'SQL'"));
     }
 

@@ -44,6 +44,36 @@ final class Bodies {
         return Canonical.reader().treeToValue(node, type);
     }
 
+    /**
+     * Returns a member that the body must hold.
+     *
+     * @throws BadMember when the member is absent or null
+     */
+    static JsonNode required(JsonNode tree, String name) throws BadMember {
+        JsonNode value = tree.path(name);
+        if (value.isMissingNode() || value.isNull()) {
+            throw new BadMember(name, "the body has no member " + name);
+        }
+        return value;
+    }
+
+    /** A member of the body is missing or not allowed: a malformed request (400), which names the member. */
+    static final class BadMember extends IOException {
+
+        private static final long serialVersionUID = 1L;
+
+        private final String field;
+
+        BadMember(String field, String message) {
+            super(message);
+            this.field = field;
+        }
+
+        String field() {
+            return field;
+        }
+    }
+
     static Instant instant(String value) {
         return value == null || value.isBlank() ? null : Instant.parse(value);
     }

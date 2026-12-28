@@ -46,6 +46,7 @@ public class PostgresResource implements QuarkusTestResourceLifecycleManager {
 
     @Override
     public Map<String, String> start() {
+        Registry.authenticateAsRegistrar();
         db = new PostgreSQLContainer(postgresImage(System.getProperties())).withDatabaseName("city").withUsername("registry")
                 .withPassword("registry");
         db.start();

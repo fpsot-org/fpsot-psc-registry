@@ -17,6 +17,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.fpsot.psc.notice.runtime.entity.NoticePeriodEntity;
+import org.fpsot.psc.registry.api.ProblemTypes;
 import org.fpsot.psc.registry.api.RegistryProblemException;
 import org.fpsot.psc.registry.api.RegistryUnavailableException;
 import org.jboss.logging.Logger;
@@ -26,7 +27,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import io.quarkus.security.Authenticated;
+
 /** The periods of the notice capability: each one counts the filings that the registry completed in it. */
+@Authenticated
 @Path("/notice/v1/periods")
 public class NoticeResource {
 
@@ -89,7 +93,7 @@ public class NoticeResource {
             count = counter.count(config.registerCode(), from, to);
         } catch (RegistryUnavailableException | RegistryProblemException e) {
             LOG.warnf("the registry did not answer the count: %s", e.getMessage());
-            return problem(503, "The registry cannot answer: " + e.getClass().getSimpleName());
+            return problem(503, "The registry cannot answer for now. Try again later.");
         }
         NoticePeriodEntity period = new NoticePeriodEntity();
         period.registerCode = config.registerCode();
@@ -112,9 +116,10 @@ public class NoticeResource {
 
     private static Response problem(int status, String detail) {
         ObjectNode o = JSON.createObjectNode();
-        o.put("type", "about:blank");
+        // API-031, API-032: the shared types, never about:blank, and no class name in the detail.
+        o.put("type", ProblemTypes.uri(status == 400 ? ProblemTypes.MALFORMED_REQUEST : ProblemTypes.UNAVAILABLE));
         o.put("status", status);
-        o.put("title", status == 400 ? "Bad Request" : "Service Unavailable");
+        o.put("title", status == 400 ? "The request is malformed" : "The server cannot answer for now");
         o.put("detail", detail);
         return Response.status(status).entity(bytes(o)).type(PROBLEM_JSON).build();
     }

@@ -200,9 +200,31 @@ final class InMemoryStores implements FilingStore, ChainStore, VersionStore, Rec
         return List.copyOf(checkpoints.getOrDefault(shard, List.of()));
     }
 
+    /** A stored version and its record times, as a row of a version table. */
+    static final class StoredVersion {
+        final RowVersion version;
+        final Instant recordFrom;
+        Instant recordTo;
+
+        StoredVersion(RowVersion version, Instant recordFrom) {
+            this.version = version;
+            this.recordFrom = recordFrom;
+        }
+    }
+
+    /** Every stored version, by register, as the version tables hold them. */
+    final Map<String, List<StoredVersion>> history = new LinkedHashMap<>();
+
     @Override
-    public void replace(String registerCode, List<RowVersion> rows, Instant recordedAt) {
-        versions.put(registerCode, List.copyOf(rows));
+    public void apply(String registerCode, List<RowVersion> opened, List<RowVersion> closed,
+            java.util.Set<String> destroyedFilings, Instant recordedAt) {
+        List<StoredVersion> rows = history.computeIfAbsent(registerCode, r -> new ArrayList<>());
+        rows.removeIf(s -> destroyedFilings.contains(s.version.createdByFiling()));
+        for (RowVersion v : closed) {
+            rows.stream().filter(s -> s.recordTo == null && s.version.equals(v)).forEach(s -> s.recordTo = recordedAt);
+        }
+        opened.forEach(v -> rows.add(new StoredVersion(v, recordedAt)));
+        versions.put(registerCode, rows.stream().filter(s -> s.recordTo == null).map(s -> s.version).toList());
     }
 
     @Override

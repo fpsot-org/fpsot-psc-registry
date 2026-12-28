@@ -24,6 +24,7 @@ import org.fpsot.psc.registry.model.RowReference;
  *
  * <p>
  * The register sets the rest: {@code createdAt}, {@code updatedAt}, {@code submittedAt} from the clock port (REG-023),
+ * {@code actorId} from the security identity of the request (REG-025, IAM-091),
  * {@code sequence}, {@code previousCommitment}, {@code completedAt}, {@code deadlineStatus}, and {@code decisionIds}
  * from the decision port (REG-026). It also sets each optional value below that the request leaves {@code null}. The
  * {@code changes} are a proposal that the register checks against the pack and the state. Use {@link #builder} for the
@@ -39,7 +40,6 @@ import org.fpsot.psc.registry.model.RowReference;
  * @param processingStatus the initial processing status, or {@code null} for {@code received}
  * @param paymentStatus the payment status, or {@code null} for the default of the profile
  * @param reviewStatus the review status, or {@code null} for the default of the profile
- * @param actorId the actor who files, an opaque identifier (IAM-091), required
  * @param onBehalfOfPartyId the party for whom the actor files, required
  * @param authority the authority under which the actor files, required
  * @param parties the parties of the filing and their roles
@@ -58,7 +58,7 @@ import org.fpsot.psc.registry.model.RowReference;
  */
 public record FilingRequest(String id, Extensions extensions, String registerCode, String filingType,
         FilingCategory category, Instant effectiveAt, ProcessingStatus processingStatus, String paymentStatus,
-        String reviewStatus, String actorId, String onBehalfOfPartyId, FilingAuthority authority,
+        String reviewStatus, String onBehalfOfPartyId, FilingAuthority authority,
         List<FilingParty> parties, String transferCause, List<EvidenceReference> evidence, String corrects,
         RowReference declaredFor, List<DestructionTarget> destructionTargets, List<RetainedFiling> retainedFilings,
         List<String> destroys, LegalSource legalBasis, Instant legalHoldCheckedAt,
@@ -75,7 +75,6 @@ public record FilingRequest(String id, Extensions extensions, String registerCod
         Objects.requireNonNull(filingType, "filingType");
         Objects.requireNonNull(category, "category");
         Objects.requireNonNull(effectiveAt, "effectiveAt");
-        Objects.requireNonNull(actorId, "actorId");
         Objects.requireNonNull(onBehalfOfPartyId, "onBehalfOfPartyId");
         Objects.requireNonNull(authority, "authority");
         parties = parties == null ? List.of() : List.copyOf(parties);
@@ -93,14 +92,13 @@ public record FilingRequest(String id, Extensions extensions, String registerCod
      * @param filingType the filing type
      * @param category the category of the filing type
      * @param effectiveAt when the legal act takes effect
-     * @param actorId the actor who files
      * @param onBehalfOfPartyId the party for whom the actor files
      * @param authority the authority under which the actor files
      * @return a builder
      */
     public static Builder builder(String registerCode, String filingType, FilingCategory category, Instant effectiveAt,
-            String actorId, String onBehalfOfPartyId, FilingAuthority authority) {
-        return new Builder(registerCode, filingType, category, effectiveAt, actorId, onBehalfOfPartyId, authority);
+            String onBehalfOfPartyId, FilingAuthority authority) {
+        return new Builder(registerCode, filingType, category, effectiveAt, onBehalfOfPartyId, authority);
     }
 
     /**
@@ -112,7 +110,6 @@ public record FilingRequest(String id, Extensions extensions, String registerCod
         private final String filingType;
         private final FilingCategory category;
         private final Instant effectiveAt;
-        private final String actorId;
         private final String onBehalfOfPartyId;
         private final FilingAuthority authority;
         private String id;
@@ -135,12 +132,11 @@ public record FilingRequest(String id, Extensions extensions, String registerCod
         private FilingChanges changes;
 
         private Builder(String registerCode, String filingType, FilingCategory category, Instant effectiveAt,
-                String actorId, String onBehalfOfPartyId, FilingAuthority authority) {
+                String onBehalfOfPartyId, FilingAuthority authority) {
             this.registerCode = registerCode;
             this.filingType = filingType;
             this.category = category;
             this.effectiveAt = effectiveAt;
-            this.actorId = actorId;
             this.onBehalfOfPartyId = onBehalfOfPartyId;
             this.authority = authority;
         }
@@ -350,7 +346,7 @@ public record FilingRequest(String id, Extensions extensions, String registerCod
          */
         public FilingRequest build() {
             return new FilingRequest(id, extensions, registerCode, filingType, category, effectiveAt, processingStatus,
-                    paymentStatus, reviewStatus, actorId, onBehalfOfPartyId, authority, parties, transferCause, evidence,
+                    paymentStatus, reviewStatus, onBehalfOfPartyId, authority, parties, transferCause, evidence,
                     corrects, declaredFor, destructionTargets, retainedFilings, destroys, legalBasis,
                     legalHoldCheckedAt, exportsBeforeDestruction, migratedFrom, changes);
         }

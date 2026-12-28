@@ -20,7 +20,6 @@ import jakarta.ws.rs.core.Response;
 
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
-import org.fpsot.psc.registry.api.Actor;
 import org.fpsot.psc.registry.api.CompletionRequest;
 import org.fpsot.psc.registry.api.CompletionResult;
 import org.fpsot.psc.registry.api.FilingId;
@@ -32,9 +31,13 @@ import org.fpsot.psc.registry.api.ProblemMembers;
 import org.fpsot.psc.registry.api.SubmitResult;
 import org.fpsot.psc.registry.api.WithdrawResult;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import io.quarkus.arc.properties.IfBuildProperty;
+import io.quarkus.security.Authenticated;
 
 /** The filings of the registers: submission, reading, completion and withdrawal (REG-104: no DELETE). */
+@Authenticated
 @Path("/registry/v1/filings")
 @IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
 public class FilingsResource {
@@ -130,7 +133,7 @@ public class FilingsResource {
      *
      * @param filingId the filing id
      * @param key the idempotency key
-     * @param body the target status, the actor and the reason of a rejection
+     * @param body the target status and the reason of a rejection; the actor is the identity of the request
      * @param headers the headers of the request
      * @return 200 with the filing, or a problem
      */
@@ -165,7 +168,7 @@ public class FilingsResource {
      *
      * @param filingId the filing id
      * @param key the idempotency key
-     * @param body the actor
+     * @param body empty, or an empty JSON object; the actor is the identity of the request
      * @param headers the headers of the request
      * @return 200 with the withdrawn filing, or a problem
      */
@@ -183,8 +186,15 @@ public class FilingsResource {
             if (id.isEmpty()) {
                 return unknown(filingId, headers);
             }
-            Actor actor = Bodies.convert(Bodies.tree(body).path("actor"), Actor.class);
-            WithdrawResult r = filings.withdraw(id.get(), new IdempotencyKey(key), actor);
+            if (body != null && body.length > 0) {
+                JsonNode tree = Bodies.tree(body);
+                if (!tree.isObject() || !tree.isEmpty()) {
+                    // The actor comes from the identity of the request, never from the body (REG-025).
+                    String field = tree.isObject() ? tree.fieldNames().next() : "";
+                    throw new Bodies.BadMember(field, "a withdrawal takes no member in its body");
+                }
+            }
+            WithdrawResult r = filings.withdraw(id.get(), new IdempotencyKey(key));
             return switch (r) {
                 case WithdrawResult.Withdrawn w -> Bodies.ok(w.filing());
                 case WithdrawResult.Refused f -> ProblemMapper.problem(ProblemMapper.of(f.reason()), f.message(),

@@ -51,7 +51,11 @@ public abstract class VersionColumns {
     @Column(name = "valid_to")
     public Instant validTo;
 
-    /** The record time of the projection. */
+    /** The record time from which the register held the version: the completion instant that opened it. */
     @Column(name = "record_from", nullable = false)
     public Instant recordFrom;
+
+    /** The record time from which the register no longer held the version, or {@code null} while it holds it. */
+    @Column(name = "record_to")
+    public Instant recordTo;
 }

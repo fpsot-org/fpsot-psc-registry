@@ -32,6 +32,7 @@ import org.fpsot.psc.registry.api.AuthorizationEngine;
 import org.fpsot.psc.registry.api.Clock;
 import org.fpsot.psc.registry.api.CompletionRequest;
 import org.fpsot.psc.registry.api.CompletionResult;
+import org.fpsot.psc.registry.api.CurrentActor;
 import org.fpsot.psc.registry.api.DecisionRequest;
 import org.fpsot.psc.registry.api.DecisionResult;
 import org.fpsot.psc.registry.api.DecisionService;
@@ -100,6 +101,7 @@ import org.fpsot.psc.registry.rules.DeadlineCalculator;
 import org.fpsot.psc.registry.rules.FilingStatusMachine;
 import org.fpsot.psc.registry.rules.Replay;
 import org.fpsot.psc.registry.rules.RowVersion;
+import org.fpsot.psc.registry.rules.RuleViolation;
 import org.fpsot.psc.registry.rules.State;
 import org.fpsot.psc.registry.rules.TermCalculator;
 import org.fpsot.psc.registry.rules.Validity;
@@ -116,8 +118,9 @@ import io.smallrye.common.annotation.Identifier;
  * <p>
  * Each operation of this port runs in its own transaction (CAP-500); the provider types it calls join that
  * transaction (CAP-207). A completion checks the filing against the catalog and the profile, asks the decision
- * service, assigns the sequence, seals and logs the canonical bytes, rewrites the version tables from the replay
- * (REG-043), and hands its events to the event publisher, whose default writes the outbox in the same transaction
+ * service, assigns the sequence, seals and logs the canonical bytes, writes the versions that the completion opens or
+ * closes to the version tables (REG-043), and hands its events to the event publisher, whose default writes the outbox in the
+ * same transaction
  * (CAP-410). Every final status, {@code completed}, {@code rejected} or {@code withdrawn}, takes the next sequence and
  * is sealed, chained, logged and recorded by a {@code filing.recorded} event (REG-030, REG-031, REG-102). A rejection
  * or a withdrawal opens no row and emits no {@code state.changed} (REG-026, REG-029). The events are also fired as CDI
@@ -146,6 +149,8 @@ public class LocalFilingService implements FilingService {
     static final String SEARCH = "search";
     /** The operation name of an extract. */
     static final String EXTRACT = "extract";
+    /** The action of reading a view above the public one (REG-012). */
+    static final String VIEW = "view";
     /** The seconds after which an undone reservation is taken over. */
     static final long STALE_AFTER_SECONDS = 60;
     /** The outcome of a decision that lets a filing complete. */
@@ -165,6 +170,7 @@ public class LocalFilingService implements FilingService {
     private final DecisionService decisions;
     private final SealAndLog seals;
     private final AuthorizationEngine authorization;
+    private final CurrentActor actors;
     private final EventPublisher publisher;
     private final Clock clock;
     private final RegistryEvents events;
@@ -174,7 +180,7 @@ public class LocalFilingService implements FilingService {
     LocalFilingService(RegistryCatalog catalog, FilingStore filings, ChainStore chain, VersionStore versions,
             RecordStore records, @Identifier("registry") PartyDirectory parties,
             @Identifier("registry") DecisionService decisions, @Identifier("registry") SealAndLog seals,
-            @Identifier("registry") AuthorizationEngine authorization,
+            @Identifier("registry") AuthorizationEngine authorization, @Identifier("registry") CurrentActor actors,
             @Identifier("registry") EventPublisher publisher, @Identifier("registry") Clock clock,
             RegistryEvents events, RegistryMetrics metrics) {
         this.catalog = catalog;
@@ -186,6 +192,7 @@ public class LocalFilingService implements FilingService {
         this.decisions = decisions;
         this.seals = seals;
         this.authorization = authorization;
+        this.actors = actors;
         this.publisher = publisher;
         this.clock = clock;
         this.events = events;
@@ -203,9 +210,10 @@ public class LocalFilingService implements FilingService {
         if (request == null) {
             return new SubmitResult.Invalid(List.of("a filing request is required"));
         }
+        Actor actor = actors.get().orElseThrow(LocalFilingService::noActor);
         Instant now = clock.now();
         String register = request.registerCode();
-        String digest = digest(Canonical.bytes(request));
+        String digest = digest(Canonical.bytes(Map.of("actor", actor.id(), "request", request)));
         Optional<FilingStore.KeyRecord> seen = live(filings.key(SUBMIT, register, key.value()), now);
         if (seen.isPresent()) {
             return replaySubmit(seen.get(), digest);
@@ -227,7 +235,7 @@ public class LocalFilingService implements FilingService {
                     request.processingStatus() == null ? ProcessingStatus.RECEIVED : request.processingStatus(),
                     request.paymentStatus() == null ? firstOf(pack.paymentStatuses()) : request.paymentStatus(),
                     request.reviewStatus() == null ? firstOf(pack.reviewStatuses()) : request.reviewStatus(),
-                    request.actorId(), request.onBehalfOfPartyId(), request.authority(), request.parties(),
+                    actor.id(), request.onBehalfOfPartyId(), request.authority(), request.parties(),
                     request.transferCause(), null, List.of(), request.evidence(), request.corrects(),
                     request.declaredFor(), request.destructionTargets(), request.retainedFilings(), request.destroys(),
                     request.legalBasis(), request.legalHoldCheckedAt(), request.exportsBeforeDestruction(),
@@ -304,16 +312,22 @@ public class LocalFilingService implements FilingService {
         Objects.requireNonNull(key, "the Idempotency-Key header is required (CAP-503)");
         Objects.requireNonNull(request, "request");
         String id = filingId.value();
-        Instant now = clock.now();
-        String digest = digest(completionForm(request));
-        Optional<FilingStore.KeyRecord> seen = live(filings.key(COMPLETE, id, key.value()), now);
+        Optional<Actor> actor = actors.get();
+        if (actor.isEmpty()) {
+            return new CompletionResult.Refused(RefusalReason.FORBIDDEN, "no authenticated actor may complete filing "
+                    + id);
+        }
+        // The key checks read the clock for stale reservations only; the completion reads it again under the lock.
+        Instant seenAt = clock.now();
+        String digest = digest(completionForm(actor.get(), request));
+        Optional<FilingStore.KeyRecord> seen = live(filings.key(COMPLETE, id, key.value()), seenAt);
         if (seen.isPresent()) {
             checkReplay(seen.get(), digest);
             return currentCompletion(id);
         }
         Optional<Filing> found = filings.findForUpdate(id);
         // A request with the same key may have held the row until now: replay its answer.
-        Optional<FilingStore.KeyRecord> meanwhile = live(filings.key(COMPLETE, id, key.value()), now);
+        Optional<FilingStore.KeyRecord> meanwhile = live(filings.key(COMPLETE, id, key.value()), seenAt);
         if (meanwhile.isPresent()) {
             checkReplay(meanwhile.get(), digest);
             return currentCompletion(id);
@@ -330,9 +344,9 @@ public class LocalFilingService implements FilingService {
             return new CompletionResult.Refused(RefusalReason.FINAL_STATUS,
                     "filing " + id + " is already " + filing.processingStatus().code());
         }
-        if (!authorization.allow(request.actor(), COMPLETE, new Resource("filing", id, filing.registerCode()))) {
+        if (!authorization.allow(actor.get(), COMPLETE, new Resource("filing", id, filing.registerCode()))) {
             return new CompletionResult.Refused(RefusalReason.FORBIDDEN,
-                    "actor " + request.actor().id() + " may not complete filing " + id);
+                    "actor " + actor.get().id() + " may not complete filing " + id);
         }
         if (!FilingStatusMachine.canTransition(filing.processingStatus(), request.target())) {
             return new CompletionResult.Refused(RefusalReason.INVALID_TRANSITION, "filing " + id + " cannot go from "
@@ -340,6 +354,9 @@ public class LocalFilingService implements FilingService {
         }
         RegisterDeclaration reg = catalog.register(filing.registerCode()).orElseThrow(
                 () -> new IllegalStateException("register " + filing.registerCode() + " is no longer kept"));
+        // REG-030, REG-042: the instant of the final status is read once, under the lock of the register, so the
+        // completion instants follow the sequence. The seal, the log shard and the events take this instant.
+        Instant now = clock.now();
         if (!filings.reserve(new FilingStore.KeyRecord(COMPLETE, id, key.value(), digest, id, false, now))) {
             throw inFlight(id);
         }
@@ -424,6 +441,7 @@ public class LocalFilingService implements FilingService {
             return reject(filing, now, problem, List.of());
         }
         List<Filing> held = new ArrayList<>(filings.completed(register));
+        List<Filing> heldBefore = List.copyOf(held);
         List<Tombstone> newTombstones = new ArrayList<>();
         if (filing.category() == FilingCategory.DESTRUCTION) {
             for (String destroyed : filing.destroys()) {
@@ -485,11 +503,19 @@ public class LocalFilingService implements FilingService {
         List<Tombstone> allTombstones = new ArrayList<>(tombstones.values());
         allTombstones.addAll(newTombstones);
         List<RowVersion> rows;
+        List<RowVersion> previous;
         try {
-            State state = new Replay(pack, zone).replay(held, allTombstones);
-            rows = state.versions(now);
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            return reject(filing, now, "the replay refuses the filing: " + e.getMessage(), List.of());
+            rows = replay(pack, zone, held, allTombstones).versions(now);
+            previous = heldBefore.isEmpty() && tombstones.isEmpty() ? List.of()
+                    : replay(pack, zone, heldBefore, List.copyOf(tombstones.values())).versions(now);
+        } catch (RuleViolation e) {
+            // A rule of the replay refuses the filing: a rejection, sealed like any other (REG-030).
+            return reject(filing, now, e.reason(), List.of());
+        } catch (RuntimeException e) {
+            // Anything else is a fault: the request fails, the transaction rolls back and the filing stays open.
+            LOG.errorf(e, "the replay of register %s failed on filing %s", register, filing.id());
+            throw new IllegalStateException("the replay of register " + register + " failed on filing " + filing.id(),
+                    e);
         }
 
         // Seal, chain and log, then the tombstones, the versions and the events, all in this transaction.
@@ -498,7 +524,14 @@ public class LocalFilingService implements FilingService {
             filings.delete(t.filingId());
             chain.addTombstone(t);
         }
-        versions.replace(register, rows, now);
+        // REG-043: only the versions that this completion opens or closes change, at its completion instant.
+        Set<RowVersion> before = new LinkedHashSet<>(previous);
+        Set<RowVersion> after = new LinkedHashSet<>(rows);
+        List<RowVersion> opened = rows.stream().filter(v -> !before.contains(v)).toList();
+        List<RowVersion> closed = previous.stream().filter(v -> !after.contains(v)).toList();
+        Set<String> destroyed = new LinkedHashSet<>();
+        newTombstones.forEach(t -> destroyed.add(t.filingId()));
+        versions.apply(register, opened, closed, destroyed, now);
         List<RegistryEvent> out = new ArrayList<>();
         out.add(FilingRecordedEvent.from(done));
         List<RowChange> changed = rowChanges(done, newTombstones);
@@ -509,6 +542,14 @@ public class LocalFilingService implements FilingService {
         metrics.completed();
         LOG.debugf("filing %s completed as sequence %d of %s", done.id(), sequence, register);
         return new CompletionResult.Completed(done);
+    }
+
+    /**
+     * Replays the filings and tombstones of a register. A rule refusal is a {@link RuleViolation}; any other exception
+     * is a fault.
+     */
+    State replay(DomainPack pack, ZoneId zone, List<Filing> held, List<Tombstone> tombstones) {
+        return new Replay(pack, zone).replay(held, tombstones);
     }
 
     private static String checkChanges(FilingChanges changes, FilingTypeDeclaration type) {
@@ -631,20 +672,25 @@ public class LocalFilingService implements FilingService {
 
     @Override
     @Transactional(TxType.REQUIRES_NEW)
-    public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key, Actor actor) {
+    public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key) {
         Objects.requireNonNull(filingId, "filingId");
         Objects.requireNonNull(key, "the Idempotency-Key header is required (CAP-503)");
-        Objects.requireNonNull(actor, "actor");
         String id = filingId.value();
-        Instant now = clock.now();
+        Optional<Actor> current = actors.get();
+        if (current.isEmpty()) {
+            return new WithdrawResult.Refused(RefusalReason.FORBIDDEN, "no authenticated actor may withdraw filing "
+                    + id);
+        }
+        Actor actor = current.get();
+        Instant seenAt = clock.now();
         String digest = digest(actorForm(actor));
-        Optional<FilingStore.KeyRecord> seen = live(filings.key(WITHDRAW, id, key.value()), now);
+        Optional<FilingStore.KeyRecord> seen = live(filings.key(WITHDRAW, id, key.value()), seenAt);
         if (seen.isPresent()) {
             checkReplay(seen.get(), digest);
             return currentWithdrawal(id);
         }
         Optional<Filing> found = filings.findForUpdate(id);
-        Optional<FilingStore.KeyRecord> meanwhile = live(filings.key(WITHDRAW, id, key.value()), now);
+        Optional<FilingStore.KeyRecord> meanwhile = live(filings.key(WITHDRAW, id, key.value()), seenAt);
         if (meanwhile.isPresent()) {
             checkReplay(meanwhile.get(), digest);
             return currentWithdrawal(id);
@@ -669,6 +715,8 @@ public class LocalFilingService implements FilingService {
             return new WithdrawResult.Refused(RefusalReason.INVALID_TRANSITION,
                     "filing " + id + " cannot be withdrawn from " + filing.processingStatus().code());
         }
+        // As for a completion: the instant of the final status is read under the lock of the register.
+        Instant now = clock.now();
         if (!filings.reserve(new FilingStore.KeyRecord(WITHDRAW, id, key.value(), digest, id, false, now))) {
             throw inFlight(id);
         }
@@ -820,6 +868,8 @@ public class LocalFilingService implements FilingService {
     public Extract extract(ExtractRequest request, IdempotencyKey key) {
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(key, "the Idempotency-Key header is required (CAP-503)");
+        RegisterDeclaration reg = known(request.registerCode());
+        checkView(reg, request.view());
         Instant now = clock.now();
         String digest = digest(Canonical.bytes(request));
         Optional<FilingStore.KeyRecord> seen = live(filings.key(EXTRACT, request.registerCode(), key.value()), now);
@@ -827,7 +877,6 @@ public class LocalFilingService implements FilingService {
             checkReplay(seen.get(), digest);
             return records.extract(seen.get().targetId()).orElseThrow();
         }
-        RegisterDeclaration reg = known(request.registerCode());
         Instant validAt = request.validAt() == null ? now : request.validAt();
         Instant recordedAt = request.recordedAt() == null ? now : request.recordedAt();
         StateSnapshot snapshot = state(reg).snapshot(validAt, recordedAt);
@@ -886,6 +935,29 @@ public class LocalFilingService implements FilingService {
             filings.release(EXTRACT, reg.code(), key.value());
             throw e;
         }
+    }
+
+    /**
+     * Honors a view above the public one only when the authorization engine allows it to the actor (REG-012). The
+     * public view needs no actor.
+     */
+    private void checkView(RegisterDeclaration reg, VisibilityClass view) {
+        if (view == null || view == VisibilityClass.PUBLIC) {
+            return;
+        }
+        Optional<Actor> actor = actors.get();
+        if (actor.isEmpty() || !authorization.allow(actor.get(), VIEW, new Resource(VIEW, view.code(), reg.code()))) {
+            throw new RegistryProblemException(403, ProblemTypes.FORBIDDEN,
+                    "the actor may not read the view " + view.code() + " of register " + reg.code(), List.of(),
+                    Map.of(ProblemMembers.REASON, RefusalReason.FORBIDDEN.code()));
+        }
+    }
+
+    /** No actor: the request has no authenticated identity, which the routes of the API never let through. */
+    private static RegistryProblemException noActor() {
+        return new RegistryProblemException(403, ProblemTypes.FORBIDDEN,
+                "no authenticated actor: the registry takes the actor from the security identity of the request",
+                List.of(), Map.of(ProblemMembers.REASON, RefusalReason.FORBIDDEN.code()));
     }
 
     /** The rows of the subjects, with the assets of an entitlement and the owner groups of an asset. */
@@ -985,8 +1057,8 @@ public class LocalFilingService implements FilingService {
         }
     }
 
-    private static Map<String, Object> completionForm(CompletionRequest request) {
-        Map<String, Object> form = new LinkedHashMap<>(actorForm(request.actor()));
+    private static Map<String, Object> completionForm(Actor actor, CompletionRequest request) {
+        Map<String, Object> form = new LinkedHashMap<>(actorForm(actor));
         form.put("target", request.target().code());
         form.put("reason", request.reason());
         return form;

@@ -73,7 +73,7 @@ class LocalFilingServiceTest {
                 new IdempotencyKey("k-1"))).stored();
         FilingRequest other = FilingRequest.builder(ServiceFixture.REGISTER, "license-issue",
                 org.fpsot.psc.registry.model.FilingCategory.CHANGE, Instant.parse("2026-06-11T16:00:00Z"),
-                "acct-3e90b5", ServiceFixture.ALEX, ServiceFixture.licenseIssue().authority()).build();
+                ServiceFixture.ALEX, ServiceFixture.licenseIssue().authority()).build();
 
         SubmitResult r = service.submit(other, new IdempotencyKey("k-1"));
 
@@ -96,9 +96,9 @@ class LocalFilingServiceTest {
     void anUnknownRegisterOrPartyIsInvalid() {
         FilingRequest base = ServiceFixture.licenseIssue();
         FilingRequest unknownRegister = FilingRequest.builder("no-such-register", base.filingType(), base.category(),
-                base.effectiveAt(), base.actorId(), base.onBehalfOfPartyId(), base.authority()).build();
+                base.effectiveAt(), base.onBehalfOfPartyId(), base.authority()).build();
         FilingRequest unknownParty = FilingRequest.builder(base.registerCode(), base.filingType(), base.category(),
-                base.effectiveAt(), base.actorId(), "019a1b2c-3d4e-7f01-8a01-0000000009ff", base.authority())
+                base.effectiveAt(), "019a1b2c-3d4e-7f01-8a01-0000000009ff", base.authority())
                 .build();
 
         assertInstanceOf(SubmitResult.Invalid.class, service.submit(unknownRegister, new IdempotencyKey("a")));
@@ -113,7 +113,7 @@ class LocalFilingServiceTest {
         fx.clock.set(Instant.parse("2026-06-10T16:00:00Z"));
 
         CompletionResult r = service.complete(new FilingId(received.id()), new IdempotencyKey("c-1"),
-                new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null));
+                new CompletionRequest(ProcessingStatus.COMPLETED, null));
 
         Filing done = assertInstanceOf(CompletionResult.Completed.class, r).filing();
         assertEquals(ProcessingStatus.COMPLETED, done.processingStatus());
@@ -147,7 +147,7 @@ class LocalFilingServiceTest {
     void aRetriedCompletionWithTheSameKeyReturnsTheSameResult() {
         Filing received = ((SubmitResult.Accepted) service.submit(ServiceFixture.licenseIssue(),
                 new IdempotencyKey("k-1"))).stored();
-        CompletionRequest req = new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null);
+        CompletionRequest req = new CompletionRequest(ProcessingStatus.COMPLETED, null);
         Filing done = ((CompletionResult.Completed) service.complete(new FilingId(received.id()),
                 new IdempotencyKey("c-1"), req)).filing();
 
@@ -162,15 +162,13 @@ class LocalFilingServiceTest {
         Filing first = ((SubmitResult.Accepted) service.submit(ServiceFixture.licenseIssue(),
                 new IdempotencyKey("k-1"))).stored();
         Filing rejected = assertInstanceOf(CompletionResult.Rejected.class, service.complete(new FilingId(first.id()),
-                new IdempotencyKey("c-1"), new CompletionRequest(ProcessingStatus.REJECTED, ServiceFixture.REGISTRAR,
-                        "the bill of sale is missing")))
+                new IdempotencyKey("c-1"), new CompletionRequest(ProcessingStatus.REJECTED, "the bill of sale is missing")))
                 .filing();
         Filing second = ((SubmitResult.Accepted) service.submit(ServiceFixture.licenseIssue(),
                 new IdempotencyKey("k-2"))).stored();
 
         Filing done = assertInstanceOf(CompletionResult.Completed.class, service.complete(new FilingId(second.id()),
-                new IdempotencyKey("c-2"), new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR,
-                        null)))
+                new IdempotencyKey("c-2"), new CompletionRequest(ProcessingStatus.COMPLETED, null)))
                 .filing();
 
         assertEquals(1L, rejected.sequence());
@@ -180,13 +178,18 @@ class LocalFilingServiceTest {
                 fx.stores.outbox.stream().map(o -> o.type()).toList());
     }
 
+    private CompletionRequest completedAs(Actor actor) {
+        fx.actor = actor;
+        return new CompletionRequest(ProcessingStatus.COMPLETED, null);
+    }
+
     @Test
     void aCompletionByAnActorWithoutTheRightIsRefused() {
         Filing received = ((SubmitResult.Accepted) service.submit(ServiceFixture.licenseIssue(),
                 new IdempotencyKey("k-1"))).stored();
 
         CompletionResult r = service.complete(new FilingId(received.id()), new IdempotencyKey("c-1"),
-                new CompletionRequest(ProcessingStatus.COMPLETED, new Actor("acct-other", Set.of()), null));
+                completedAs(new Actor("acct-other", Set.of())));
 
         assertEquals(RefusalReason.FORBIDDEN, assertInstanceOf(CompletionResult.Refused.class, r).reason());
         assertEquals(ProcessingStatus.RECEIVED, fx.stores.filings.get(received.id()).processingStatus());
@@ -196,7 +199,7 @@ class LocalFilingServiceTest {
     void aCompletionOfAnUnknownFilingIsRefused() {
         CompletionResult r = service.complete(new FilingId("019a1b2c-3d4e-7f05-8a05-0000000009ff"),
                 new IdempotencyKey("c-1"),
-                new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null));
+                new CompletionRequest(ProcessingStatus.COMPLETED, null));
 
         assertEquals(RefusalReason.NOT_FOUND, assertInstanceOf(CompletionResult.Refused.class, r).reason());
     }
@@ -206,8 +209,7 @@ class LocalFilingServiceTest {
         Filing received = ((SubmitResult.Accepted) service.submit(ServiceFixture.licenseIssue(),
                 new IdempotencyKey("k-1"))).stored();
 
-        WithdrawResult r = service.withdraw(new FilingId(received.id()), new IdempotencyKey("w-1"),
-                ServiceFixture.REGISTRAR);
+        WithdrawResult r = service.withdraw(new FilingId(received.id()), new IdempotencyKey("w-1"));
 
         Filing withdrawn = assertInstanceOf(WithdrawResult.Withdrawn.class, r).filing();
         assertEquals(ProcessingStatus.WITHDRAWN, withdrawn.processingStatus());
@@ -218,7 +220,7 @@ class LocalFilingServiceTest {
         assertEquals(List.of(FilingRecordedEvent.TYPE), fx.stores.outbox.stream().map(o -> o.type()).toList());
         assertEquals(RefusalReason.FINAL_STATUS, assertInstanceOf(CompletionResult.Refused.class,
                 service.complete(new FilingId(received.id()), new IdempotencyKey("c-1"),
-                        new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null)))
+                        new CompletionRequest(ProcessingStatus.COMPLETED, null)))
                 .reason());
     }
 }

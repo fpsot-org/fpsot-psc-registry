@@ -25,6 +25,12 @@ public final class ProblemMembers {
      */
     public static final String REJECTION_REASON = "rejectionReason";
 
+    /**
+     * The path of the member of the body that could not be read, such as {@code changes.opens.assets[0].id}, in a
+     * {@code malformed-request} problem.
+     */
+    public static final String FIELD = "field";
+
     private ProblemMembers() {
     }
 }

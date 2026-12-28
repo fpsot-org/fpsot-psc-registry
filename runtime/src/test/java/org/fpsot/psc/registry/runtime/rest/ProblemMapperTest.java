@@ -83,6 +83,37 @@ class ProblemMapperTest {
         assertTrue(!text(npe).contains("secret") && !text(other).contains("secret"), text(npe));
     }
 
+    /** I7, API-032: a registry that cannot answer is the shared type unavailable, with no text of its cause. */
+    @Test
+    void anUnavailableRegistryIsA503OfTheSharedType() {
+        Response r = ProblemMapper.toResponse(new org.fpsot.psc.registry.api.RegistryUnavailableException(0,
+                "the register x cannot be locked: secret", null), List.of(Locale.FRENCH));
+        assertEquals(503, r.getStatus());
+        assertTrue(text(r).contains("\"type\":\"https://fpsot.org/problems/unavailable\""), text(r));
+        assertTrue(text(r).contains("\"title\":\"Le serveur ne peut pas répondre pour le moment\""), text(r));
+        assertTrue(!text(r).contains("secret") && !text(r).contains("Exception"), text(r));
+    }
+
+    /** M4: a body that Jackson cannot read gives a fixed detail and the path of the member, never the parser text. */
+    @Test
+    void anUnreadableBodyNamesTheMemberAndNoClass() throws Exception {
+        Exception parse;
+        try {
+            org.fpsot.psc.registry.rules.Canonical.reader().readValue(
+                    "{\"target\":\"completed\",\"reason\":[1]}".getBytes(StandardCharsets.UTF_8),
+                    org.fpsot.psc.registry.api.CompletionRequest.class);
+            throw new AssertionError("the body must not parse");
+        } catch (java.io.IOException e) {
+            parse = e;
+        }
+        Response r = ProblemMapper.toResponse(parse, List.of());
+        assertEquals(400, r.getStatus());
+        assertTrue(text(r).contains("\"detail\":\"" + ProblemMapper.UNREADABLE + "\""), text(r));
+        assertTrue(text(r).contains("\"field\":\"reason\""), text(r));
+        assertTrue(!text(r).contains("org.fpsot") && !text(r).contains("com.fasterxml") && !text(r).contains("line:"),
+                text(r));
+    }
+
     @Test
     void refusalsMapToTheirProblemTypes() {
         assertEquals(Problem.NOT_FOUND, ProblemMapper.of(RefusalReason.NOT_FOUND));

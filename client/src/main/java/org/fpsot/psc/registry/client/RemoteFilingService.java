@@ -20,7 +20,6 @@ import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
-import org.fpsot.psc.registry.api.Actor;
 import org.fpsot.psc.registry.api.CompletionRequest;
 import org.fpsot.psc.registry.api.CompletionResult;
 import org.fpsot.psc.registry.api.ExtractRequest;
@@ -64,6 +63,11 @@ import io.quarkus.arc.properties.IfBuildProperty;
  * failure of the registry or of the transport is a {@link RegistryUnavailableException}. The exceptions of
  * MicroProfile Fault Tolerance reach the caller unwrapped: a {@code TimeoutException} when a call outlasts its timeout,
  * and a {@code CircuitBreakerOpenException} while the circuit is open.
+ *
+ * <p>
+ * Each call sends the {@code Authorization} header of the incoming request, through
+ * {@link AuthorizationPropagation}: the registry takes the actor from that identity (REG-025). A call outside a request
+ * fails with a {@link RegistryUnavailableException}.
  *
  * <p>
  * The assembly configures the client under the key {@code registry}:
@@ -154,8 +158,9 @@ public class RemoteFilingService implements FilingService {
     @Timeout(value = CALL_TIMEOUT_SECONDS, unit = ChronoUnit.SECONDS)
     @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
             NullPointerException.class })
-    public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key, Actor actor) {
-        byte[] body = ClientJson.write(Map.of("actor", actor));
+    public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key) {
+        // The actor is the identity of the request, which the Authorization header carries (REG-025).
+        byte[] body = ClientJson.write(Map.of());
         Answer a = call(() -> client.withdraw(filingId.value(), key.value(), body));
         if (a.status() == 200) {
             return new WithdrawResult.Withdrawn(a.read(Filing.class));
@@ -257,7 +262,13 @@ public class RemoteFilingService implements FilingService {
         Response response;
         try {
             response = call.get();
+        } catch (RegistryUnavailableException e) {
+            // No credentials to send: AuthorizationPropagation refused the call before it left.
+            throw e;
         } catch (ProcessingException e) {
+            if (e.getCause() instanceof RegistryUnavailableException unavailable) {
+                throw unavailable;
+            }
             // The transport failed: a refused connection, a reset, a read timeout of the client.
             throw new RegistryUnavailableException(0, "the registry cannot be reached: " + e.getMessage(), e);
         } catch (IllegalArgumentException e) {

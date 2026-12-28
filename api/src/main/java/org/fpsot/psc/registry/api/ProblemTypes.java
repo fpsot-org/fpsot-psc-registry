@@ -34,6 +34,8 @@ public final class ProblemTypes {
     public static final String IDEMPOTENCY_KEY_REUSED = "idempotency-key-reused";
     /** The server failed (500). */
     public static final String INTERNAL_ERROR = "internal-error";
+    /** The server cannot answer for now (503), such as a registry that cannot be reached or locked. */
+    public static final String UNAVAILABLE = "unavailable";
 
     private ProblemTypes() {
     }
@@ -50,7 +52,7 @@ public final class ProblemTypes {
 
     /** Every name of this class. */
     private static final Set<String> NAMES = Set.of(MALFORMED_REQUEST, INVALID_PARAMETER, FORBIDDEN, NOT_FOUND,
-            CONFLICT, IDEMPOTENCY_KEY_IN_USE, VALIDATION_FAILED, IDEMPOTENCY_KEY_REUSED, INTERNAL_ERROR);
+            CONFLICT, IDEMPOTENCY_KEY_IN_USE, VALIDATION_FAILED, IDEMPOTENCY_KEY_REUSED, INTERNAL_ERROR, UNAVAILABLE);
 
     /**
      * Returns the name of a shared type URI.

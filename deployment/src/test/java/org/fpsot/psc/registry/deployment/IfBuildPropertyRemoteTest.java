@@ -16,7 +16,6 @@ import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.Readiness;
-import org.fpsot.psc.registry.api.Actor;
 import org.fpsot.psc.registry.api.CompletionRequest;
 import org.fpsot.psc.registry.api.CompletionResult;
 import org.fpsot.psc.registry.api.ExtractRequest;
@@ -99,7 +98,7 @@ class IfBuildPropertyRemoteTest {
         }
 
         @Override
-        public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key, Actor actor) {
+        public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key) {
             throw new UnsupportedOperationException();
         }
 

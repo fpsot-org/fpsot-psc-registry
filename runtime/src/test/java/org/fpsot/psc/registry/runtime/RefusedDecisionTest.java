@@ -34,7 +34,7 @@ class RefusedDecisionTest {
                 new IdempotencyKey("k-1"))).stored();
 
         CompletionResult r = service.complete(new FilingId(received.id()), new IdempotencyKey("c-1"),
-                new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null));
+                new CompletionRequest(ProcessingStatus.COMPLETED, null));
 
         CompletionResult.Rejected rejected = assertInstanceOf(CompletionResult.Rejected.class, r);
         assertEquals(ProcessingStatus.REJECTED, rejected.filing().processingStatus());

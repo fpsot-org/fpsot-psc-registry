@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.test.QuarkusExtensionTest;
-import io.restassured.http.ContentType;
 import io.smallrye.common.annotation.Identifier;
 
 /**
@@ -77,10 +76,14 @@ class IfBuildPropertyTest {
         assertEquals(Instant.parse("2026-05-20T12:00:00Z"), clock.now());
     }
 
+    /**
+     * REG-025: every route of the registry needs a security identity. This assembly has no authentication mechanism,
+     * as a prod build of the reference assembly, so the route refuses every call. With no mechanism to challenge,
+     * Quarkus answers 403; the test build of the assembly, with Basic authentication, answers 401.
+     */
     @Test
-    void theRestResourceAnswersFromTheDatabase() {
-        given().when().get("/registry/v1/registers/pleasure-craft-licenses/chain").then().statusCode(200)
-                .contentType(ContentType.JSON);
+    void theRestResourceNeedsAnIdentity() {
+        given().when().get("/registry/v1/registers/pleasure-craft-licenses/chain").then().statusCode(403);
     }
 
     @Test

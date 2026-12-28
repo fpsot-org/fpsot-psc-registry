@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.UUID;
 
+import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 
@@ -18,8 +19,17 @@ public final class Registry {
     /** The register of the fixtures. */
     public static final String REGISTER = "pleasure-craft-licenses";
 
-    /** The completion body of the registrar of the tests. */
-    public static final String COMPLETE = "{\"target\":\"completed\",\"actor\":{\"id\":\"acct-registrar\"}}";
+    /** The completion body: the actor is the user of the request, never a member of the body. */
+    public static final String COMPLETE = "{\"target\":\"completed\"}";
+
+    /** The synthetic user with the role {@code registrar}, the default user of the tests. */
+    public static final String REGISTRAR = "EX-registrar";
+
+    /** The synthetic user with the role {@code clerk}, which grants no view above the public one. */
+    public static final String CLERK = "EX-clerk";
+
+    /** The synthetic user with no role, who files for a party. */
+    public static final String CITIZEN = "EX-citizen";
 
     /** The management port of the launched application: an integration test keeps the port of the build. */
     public static final int MANAGEMENT_PORT = 9000;
@@ -27,6 +37,21 @@ public final class Registry {
     private static final String BASE = "/registry/v1";
 
     private Registry() {
+    }
+
+    /**
+     * Returns the synthetic password of a user of the test build, as {@code application-test.properties} sets it.
+     *
+     * @param user the user
+     * @return the password
+     */
+    public static String password(String user) {
+        return user + "-synthetic-password";
+    }
+
+    /** Sends every request of the tests as the registrar, unless a request names another user. */
+    public static void authenticateAsRegistrar() {
+        RestAssured.authentication = RestAssured.preemptive().basic(REGISTRAR, password(REGISTRAR));
     }
 
     /**

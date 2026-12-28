@@ -35,9 +35,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 class FilingsResourceAnswersTest {
 
     private static final String ID = "019a1b2c-3d4e-7f05-8a05-000000000502";
-    private static final byte[] COMPLETE = "{\"target\":\"completed\",\"actor\":{\"id\":\"o\"}}"
+    private static final byte[] COMPLETE = "{\"target\":\"completed\"}"
             .getBytes(StandardCharsets.UTF_8);
-    private static final byte[] WITHDRAW = "{\"actor\":{\"id\":\"o\"}}".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] WITHDRAW = "{}".getBytes(StandardCharsets.UTF_8);
 
     private final HttpHeaders headers = (HttpHeaders) Proxy.newProxyInstance(getClass().getClassLoader(),
             new Class<?>[] { HttpHeaders.class }, (proxy, method, args) -> switch (method.getName()) {
@@ -49,6 +49,20 @@ class FilingsResourceAnswersTest {
         FilingService service = (FilingService) Proxy.newProxyInstance(FilingsResourceAnswersTest.class
                 .getClassLoader(), new Class<?>[] { FilingService.class }, (proxy, method, args) -> result);
         return new FilingsResource(service);
+    }
+
+    /** REG-025: an actor in the body is refused, with the member named and no text of the parser. */
+    @Test
+    void anActorInTheBodyIsAMalformedRequest() {
+        Response completion = answering(null).complete(ID, "k",
+                "{\"target\":\"completed\",\"actor\":{\"id\":\"o\"}}".getBytes(StandardCharsets.UTF_8), headers);
+        org.junit.jupiter.api.Assertions.assertEquals(400, completion.getStatus());
+        org.junit.jupiter.api.Assertions.assertEquals("actor", json(completion).path("field").asText());
+        org.junit.jupiter.api.Assertions.assertEquals(ProblemMapper.UNREADABLE, json(completion).path("detail").asText());
+        Response withdrawal = answering(null).withdraw(ID, "k",
+                "{\"actor\":{\"id\":\"o\"}}".getBytes(StandardCharsets.UTF_8), headers);
+        org.junit.jupiter.api.Assertions.assertEquals(400, withdrawal.getStatus());
+        org.junit.jupiter.api.Assertions.assertEquals("actor", json(withdrawal).path("field").asText());
     }
 
     private static JsonNode json(Response r) {
@@ -72,7 +86,7 @@ class FilingsResourceAnswersTest {
 
     private static byte[] filingRequest() {
         return Canonical.bytes(FilingRequest.builder("pleasure-craft-licenses", "ownership-transfer",
-                FilingCategory.CHANGE, Instant.parse("2026-06-10T16:00:00Z"), "acct-3e90b5",
+                FilingCategory.CHANGE, Instant.parse("2026-06-10T16:00:00Z"),
                 "019a1b2c-3d4e-7f01-8a01-000000000102",
                 new FilingAuthority(AuthorityKind.fromCode("own-behalf"), null, null, null)).build());
     }

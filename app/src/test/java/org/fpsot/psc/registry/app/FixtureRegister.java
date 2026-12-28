@@ -27,7 +27,7 @@ public final class FixtureRegister {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private static final List<String> SET_BY_REGISTER = List.of("createdAt", "updatedAt", "sequence", "submittedAt",
-            "completedAt", "processingStatus", "deadlineStatus", "decisionIds", "previousCommitment");
+            "completedAt", "processingStatus", "deadlineStatus", "decisionIds", "previousCommitment", "actorId");
 
     private static final String ASSET = """
             {"id": "019a1b2c-3d4e-7f02-8a02-000000000201", "assetKind": "pleasure-craft",
@@ -54,7 +54,7 @@ public final class FixtureRegister {
     static final String ISSUE = """
             {"id": "019a1b2c-3d4e-7f05-8a05-000000000501", "registerCode": "pleasure-craft-licenses",
              "filingType": "license-issue", "category": "change", "effectiveAt": "2026-05-04T16:00:00Z",
-             "paymentStatus": "paid", "reviewStatus": "approved", "actorId": "acct-3e90b5",
+             "paymentStatus": "paid", "reviewStatus": "approved",
              "onBehalfOfPartyId": "019a1b2c-3d4e-7f01-8a01-000000000101", "authority": {"kind": "own-behalf"},
              "parties": [{"partyId": "019a1b2c-3d4e-7f01-8a01-000000000101", "role": "applicant"}],
              "evidence": [%s],
@@ -66,7 +66,7 @@ public final class FixtureRegister {
     static final String FIRST_CORRECTION = """
             {"id": "019a1b2c-3d4e-7f05-8a05-000000000503", "registerCode": "pleasure-craft-licenses",
              "filingType": "filing-correction", "category": "correction", "effectiveAt": "2026-05-04T16:00:00Z",
-             "paymentStatus": "not-required", "reviewStatus": "approved", "actorId": "acct-3e90b5",
+             "paymentStatus": "not-required", "reviewStatus": "approved",
              "onBehalfOfPartyId": "019a1b2c-3d4e-7f01-8a01-000000000101", "authority": {"kind": "own-behalf"},
              "parties": [{"partyId": "019a1b2c-3d4e-7f01-8a01-000000000101", "role": "applicant"}],
              "corrects": "019a1b2c-3d4e-7f05-8a05-000000000501",

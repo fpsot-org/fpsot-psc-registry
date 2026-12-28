@@ -5,11 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.util.Set;
-
 import jakarta.persistence.PersistenceException;
 
-import org.fpsot.psc.registry.api.Actor;
 import org.fpsot.psc.registry.api.CompletionRequest;
 import org.fpsot.psc.registry.api.FilingId;
 import org.fpsot.psc.registry.api.IdempotencyKey;
@@ -34,9 +31,9 @@ class RegisterLockFailureTest {
 
         RegistryUnavailableException complete = assertThrows(RegistryUnavailableException.class,
                 () -> service.complete(new FilingId(f.id()), new IdempotencyKey("c-1"),
-                        new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null)));
+                        new CompletionRequest(ProcessingStatus.COMPLETED, null)));
         assertSame(lost, complete.getCause());
         assertThrows(RegistryUnavailableException.class, () -> service.withdraw(new FilingId(f.id()),
-                new IdempotencyKey("w-1"), new Actor(f.actorId(), Set.of())));
+                new IdempotencyKey("w-1")));
     }
 }

@@ -51,8 +51,9 @@ import io.quarkus.runtime.StartupEvent;
 public class OutboxRelay {
 
     private static final String SELECT = "SELECT id, type, aggregateid, payload::text FROM registry.outbox_event"
-            + " WHERE published_at IS NULL ORDER BY created_at, id LIMIT 100 FOR UPDATE SKIP LOCKED";
-    private static final String MARK = "UPDATE registry.outbox_event SET published_at = now() WHERE id = ?";
+            + " WHERE published_at IS NULL ORDER BY seq LIMIT 100 FOR UPDATE SKIP LOCKED";
+    // clock_timestamp(), not now(): each row gets the instant of its own publication, so the order shows.
+    private static final String MARK = "UPDATE registry.outbox_event SET published_at = clock_timestamp() WHERE id = ?";
 
     /** The number of attempts after which the relay gives a row up. */
     static final int ATTEMPTS = 5;
@@ -99,7 +100,8 @@ public class OutboxRelay {
     }
 
     /**
-     * Publishes the unpublished events, in the order of the outbox.
+     * Publishes the unpublished events, in the order in which the outbox received them: its column {@code seq}, never
+     * the clock.
      *
      * <p>
      * Each event goes to a temporary file, then moves into place, so a reader never sees half a file. A row that fails

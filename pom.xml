@@ -404,6 +404,7 @@
                     <exclude>com.fasterxml.jackson.core:jackson-databind</exclude>
                     <exclude>com.fasterxml.jackson.dataformat:jackson-dataformat-yaml</exclude>
                     <exclude>io.quarkus.gizmo:gizmo2</exclude>
+                    <exclude>jakarta.servlet:jakarta.servlet-api</exclude>
                     <exclude>net.java.dev.jna:jna</exclude>
                     <exclude>org.jctools:jctools-core</exclude>
                     <exclude>org.jspecify:jspecify</exclude>

@@ -61,6 +61,12 @@
       <artifactId>quarkus-rest</artifactId>
     </dependency>
     <dependency>
+      <!-- Every route needs a security identity, which gives the actor and the roles (REG-025).
+           The assembly brings the authentication mechanism. -->
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-security</artifactId>
+    </dependency>
+    <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-smallrye-openapi</artifactId>
     </dependency>

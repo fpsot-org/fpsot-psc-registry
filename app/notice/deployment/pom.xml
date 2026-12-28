@@ -49,6 +49,10 @@
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-security-deployment</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
       <artifactId>quarkus-smallrye-openapi-deployment</artifactId>
     </dependency>
     <dependency>
@@ -75,6 +79,12 @@
     <dependency>
       <groupId>io.rest-assured</groupId>
       <artifactId>rest-assured</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <!-- Basic authentication with users in the configuration, for the test only. -->
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-elytron-security-properties-file-deployment</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

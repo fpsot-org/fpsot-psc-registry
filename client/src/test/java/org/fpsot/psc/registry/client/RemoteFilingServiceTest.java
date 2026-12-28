@@ -15,14 +15,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import jakarta.ws.rs.ProcessingException;
 
 import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.faulttolerance.Timeout;
-import org.fpsot.psc.registry.api.Actor;
 import org.fpsot.psc.registry.api.CompletionRequest;
 import org.fpsot.psc.registry.api.CompletionResult;
 import org.fpsot.psc.registry.api.ExtractRequest;
@@ -70,7 +68,7 @@ class RemoteFilingServiceTest {
 
     private static FilingRequest request() {
         return FilingRequest.builder("pleasure-craft-licenses", "ownership-transfer", FilingCategory.CHANGE,
-                Instant.parse("2026-06-10T16:00:00Z"), "acct-3e90b5", "019a1b2c-3d4e-7f01-8a01-000000000102",
+                Instant.parse("2026-06-10T16:00:00Z"), "019a1b2c-3d4e-7f01-8a01-000000000102",
                 ClientJson.read("{\"kind\":\"own-behalf\"}".getBytes(StandardCharsets.UTF_8),
                         FilingAuthority.class))
                 .build();
@@ -281,29 +279,29 @@ class RemoteFilingServiceTest {
 
     @Test
     void completeReadsCompletedAndRejected() {
-        Actor actor = new Actor("officer-1", Set.of("registrar"));
         client.answer(FakeFilingClient.json(200, filingWithStatus("completed")));
         CompletionResult done = service.complete(new FilingId(FILING_ID), KEY,
-                new CompletionRequest(ProcessingStatus.COMPLETED, actor, null));
+                new CompletionRequest(ProcessingStatus.COMPLETED, null));
         assertInstanceOf(CompletionResult.Completed.class, done);
         assertEquals("key-1", client.last().key());
         assertEquals("completed", sent(client.last()).path("target").asText());
-        assertEquals("officer-1", sent(client.last()).path("actor").path("id").asText());
+        // The actor travels in the Authorization header, never in the body (REG-025).
+        assertTrue(sent(client.last()).path("actor").isMissingNode());
 
         client.answer(FakeFilingClient.json(200, rejectedWithReason("no proof of sale")));
         CompletionResult rejected = service.complete(new FilingId(FILING_ID), KEY,
-                new CompletionRequest(ProcessingStatus.REJECTED, actor, "no proof of sale"));
+                new CompletionRequest(ProcessingStatus.REJECTED, "no proof of sale"));
         assertEquals("no proof of sale", assertInstanceOf(CompletionResult.Rejected.class, rejected).reason());
 
         client.answer(FakeFilingClient.json(200, rejectedWithReason("the deadline bars it")));
         CompletionResult byRules = service.complete(new FilingId(FILING_ID), KEY,
-                new CompletionRequest(ProcessingStatus.COMPLETED, actor, null));
+                new CompletionRequest(ProcessingStatus.COMPLETED, null));
         assertEquals("the deadline bars it", assertInstanceOf(CompletionResult.Rejected.class, byRules).reason());
     }
 
     @Test
     void refusalsAreReadFromTheStatus() {
-        CompletionRequest req = new CompletionRequest(ProcessingStatus.COMPLETED, new Actor("o", Set.of()), null);
+        CompletionRequest req = new CompletionRequest(ProcessingStatus.COMPLETED, null);
         client.answer(FakeFilingClient.problem(404, "not-found", "no filing",
                 Map.of(ProblemMembers.REASON, "not-found")));
         assertEquals(RefusalReason.NOT_FOUND, refusal(service.complete(new FilingId(FILING_ID), KEY, req)));
@@ -326,7 +324,7 @@ class RemoteFilingServiceTest {
 
     @Test
     void aProblemWithoutAReasonIsNoRefusal() {
-        CompletionRequest req = new CompletionRequest(ProcessingStatus.COMPLETED, new Actor("o", Set.of()), null);
+        CompletionRequest req = new CompletionRequest(ProcessingStatus.COMPLETED, null);
         client.answer(FakeFilingClient.problem(404, "not-found", "no route"));
         assertEquals(404, assertThrows(RegistryProblemException.class,
                 () -> service.complete(new FilingId(FILING_ID), KEY, req)).status());
@@ -337,17 +335,41 @@ class RemoteFilingServiceTest {
     }
 
     @Test
-    void withdrawSendsTheActorAndReadsWithdrawnOrRefused() {
+    void withdrawSendsAnEmptyBodyAndReadsWithdrawnOrRefused() {
         client.answer(FakeFilingClient.json(200, filingWithStatus("withdrawn")));
-        WithdrawResult r = service.withdraw(new FilingId(FILING_ID), KEY, new Actor("acct-3e90b5", Set.of()));
+        WithdrawResult r = service.withdraw(new FilingId(FILING_ID), KEY);
         assertInstanceOf(WithdrawResult.Withdrawn.class, r);
-        assertEquals("acct-3e90b5", sent(client.last()).path("actor").path("id").asText());
+        assertEquals(0, sent(client.last()).size());
         assertEquals("key-1", client.last().key());
 
         client.answer(FakeFilingClient.problem(404, "not-found", "no filing",
                 Map.of(ProblemMembers.REASON, "not-found")));
         assertEquals(RefusalReason.NOT_FOUND, assertInstanceOf(WithdrawResult.Refused.class,
-                service.withdraw(new FilingId(FILING_ID), KEY, new Actor("a", Set.of()))).reason());
+                service.withdraw(new FilingId(FILING_ID), KEY)).reason());
+    }
+
+    @Test
+    void aCallWithoutCredentialsToSendFailsAsUnavailable() {
+        // The REST client wraps the refusal of AuthorizationPropagation; the port unwraps it.
+        client.answerByThrowing(new jakarta.ws.rs.ProcessingException(new RegistryUnavailableException(0,
+                AuthorizationPropagation.NO_CREDENTIALS, null)));
+        RegistryUnavailableException e = assertThrows(RegistryUnavailableException.class,
+                () -> service.chain(new RegisterCode("pleasure-craft-licenses")));
+        assertEquals(AuthorizationPropagation.NO_CREDENTIALS, e.getMessage());
+    }
+
+    @Test
+    void theIncomingAuthorizationIsSent() {
+        AuthorizationPropagation propagation = new AuthorizationPropagation();
+        jakarta.ws.rs.core.MultivaluedMap<String, String> incoming = new jakarta.ws.rs.core.MultivaluedHashMap<>();
+        incoming.putSingle("Authorization", "Basic RVgtY2xlcms6eA==");
+        incoming.putSingle("Cookie", "a=b");
+        assertEquals(Map.of("Authorization", List.of("Basic RVgtY2xlcms6eA==")),
+                propagation.update(incoming, new jakarta.ws.rs.core.MultivaluedHashMap<>()));
+        RegistryUnavailableException e = assertThrows(RegistryUnavailableException.class,
+                () -> propagation.update(new jakarta.ws.rs.core.MultivaluedHashMap<>(),
+                        new jakarta.ws.rs.core.MultivaluedHashMap<>()));
+        assertEquals(AuthorizationPropagation.NO_CREDENTIALS, e.getMessage());
     }
 
     // --- reads of a register ---

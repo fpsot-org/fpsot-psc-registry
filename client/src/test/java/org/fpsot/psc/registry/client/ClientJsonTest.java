@@ -9,9 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
 
-import org.fpsot.psc.registry.api.Actor;
 import org.fpsot.psc.registry.api.CompletionRequest;
 import org.fpsot.psc.registry.model.Asset;
 import org.fpsot.psc.registry.model.ChainEntry;
@@ -86,10 +84,9 @@ class ClientJsonTest {
 
     @Test
     void enumsAreCodesInstantsAreUtcAndNullsAndEmptyListsAreLeftOut() {
-        CompletionRequest request = new CompletionRequest(ProcessingStatus.COMPLETED,
-                new Actor("acct-3e90b5", Set.of()), null);
+        CompletionRequest request = new CompletionRequest(ProcessingStatus.COMPLETED, null);
         String json = new String(ClientJson.write(request), StandardCharsets.UTF_8);
-        assertEquals("{\"target\":\"completed\",\"actor\":{\"id\":\"acct-3e90b5\"}}", json);
+        assertEquals("{\"target\":\"completed\"}", json);
         String instant = new String(ClientJson.write(Instant.parse("2026-06-26T15:00:00Z")), StandardCharsets.UTF_8);
         assertEquals("\"2026-06-26T15:00:00Z\"", instant);
     }

@@ -26,7 +26,9 @@ public enum Problem {
     /** The idempotency key was already used for a different request. */
     IDEMPOTENCY_KEY_REUSED(ProblemTypes.IDEMPOTENCY_KEY_REUSED, 422),
     /** The server failed. */
-    INTERNAL_ERROR(ProblemTypes.INTERNAL_ERROR, 500);
+    INTERNAL_ERROR(ProblemTypes.INTERNAL_ERROR, 500),
+    /** The server cannot answer for now. */
+    UNAVAILABLE(ProblemTypes.UNAVAILABLE, 503);
 
     /** The prefix of every shared problem type (API-032). */
     public static final String TYPE_PREFIX = ProblemTypes.PREFIX;

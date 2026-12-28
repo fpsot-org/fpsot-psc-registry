@@ -24,9 +24,13 @@ import org.fpsot.psc.registry.api.RegisterCode;
 import org.fpsot.psc.registry.api.SearchRequest;
 import org.fpsot.psc.registry.api.SubmitResult;
 import org.fpsot.psc.registry.api.WithdrawResult;
+import org.fpsot.psc.registry.model.AuthorityKind;
 import org.fpsot.psc.registry.model.ChainEntry;
 import org.fpsot.psc.registry.model.Extract;
+import org.fpsot.psc.registry.model.Filing;
+import org.fpsot.psc.registry.model.FilingAuthority;
 import org.fpsot.psc.registry.model.FilingCategory;
+import org.fpsot.psc.registry.model.ProcessingStatus;
 import org.fpsot.psc.registry.model.SearchRecord;
 import org.fpsot.psc.registry.model.StateSnapshot;
 import org.fpsot.psc.registry.model.Tombstone;
@@ -53,17 +57,27 @@ class NoticeAloneTest {
     }
 
     @Test
+    void anUnauthenticatedCallIsUnauthorized() {
+        given().auth().none().get("/notice/v1/periods").then().statusCode(401);
+    }
+
+    @Test
     void aPeriodCountsTheFilingsCompletedInIt() {
-        given().contentType("application/json").body("{\"from\":\"2026-06-01T00:00:00Z\",\"to\":\"2026-07-01T00:00:00Z\"}")
+        // M8: the rejected and the withdrawn filing of June have a sequence but are not completed.
+        clerk().contentType("application/json").body("{\"from\":\"2026-06-01T00:00:00Z\",\"to\":\"2026-07-01T00:00:00Z\"}")
                 .post("/notice/v1/periods").then().statusCode(201).body("filingCount", equalTo(1));
-        given().get("/notice/v1/periods").then().statusCode(200).body("filingCount", hasItem(1));
+        clerk().get("/notice/v1/periods").then().statusCode(200).body("filingCount", hasItem(1));
         given().get("/q/health/ready").then().statusCode(200).body("checks.name", hasItem("fpsot-psc-notice"));
     }
 
     @Test
     void aBadPeriodIsABadRequest() {
-        given().contentType("application/json").body("{\"from\":\"2026-07-01T00:00:00Z\",\"to\":\"2026-06-01T00:00:00Z\"}")
+        clerk().contentType("application/json").body("{\"from\":\"2026-07-01T00:00:00Z\",\"to\":\"2026-06-01T00:00:00Z\"}")
                 .post("/notice/v1/periods").then().statusCode(400).contentType("application/problem+json");
+    }
+
+    private static io.restassured.specification.RequestSpecification clerk() {
+        return given().auth().preemptive().basic("EX-clerk", "EX-clerk-synthetic-password");
     }
 
     private static boolean present(String name) {
@@ -75,21 +89,44 @@ class NoticeAloneTest {
         }
     }
 
-    /** A filing service with two filings: one completed in June 2026, one destroyed and completed in May 2026. */
+    /**
+     * A filing service with four filings: one destroyed and completed in May 2026, one destroyed and completed in June,
+     * and one rejected and one withdrawn in June.
+     */
     @ApplicationScoped
     public static class FakeFilingService implements FilingService {
 
         private static final String IN = "019a1b2c-3d4e-7f05-8a05-000000000502";
         private static final String OUT = "019a1b2c-3d4e-7f05-8a05-000000000501";
+        private static final String REJECTED = "019a1b2c-3d4e-7f05-8a05-000000000503";
+        private static final String WITHDRAWN = "019a1b2c-3d4e-7f05-8a05-000000000504";
 
         @Override
         public List<ChainEntry> chain(RegisterCode registerCode) {
             return List.of(new ChainEntry(registerCode.value(), 1, OUT, "a".repeat(64)),
-                    new ChainEntry(registerCode.value(), 2, IN, "b".repeat(64)));
+                    new ChainEntry(registerCode.value(), 2, IN, "b".repeat(64)),
+                    new ChainEntry(registerCode.value(), 3, REJECTED, "c".repeat(64)),
+                    new ChainEntry(registerCode.value(), 4, WITHDRAWN, "d".repeat(64)));
+        }
+
+        private static Filing closed(String id, long sequence, ProcessingStatus status) {
+            Instant at = Instant.parse("2026-06-20T15:00:00Z");
+            return new Filing(id, at, at, null, "pleasure-craft-licenses", "license-issue", FilingCategory.CHANGE,
+                    sequence, "b".repeat(64), at, at, at, status, "paid", "approved", "EX-citizen",
+                    "019a1b2c-3d4e-7f01-8a01-000000000101", new FilingAuthority(AuthorityKind.OWN_BEHALF, null, null,
+                            null),
+                    List.of(), null, null, List.of(), List.of(), null, null, List.of(), List.of(), List.of(), null,
+                    null, List.of(), null, null);
         }
 
         @Override
         public Optional<FilingView> filing(FilingId filingId) {
+            if (filingId.value().equals(REJECTED)) {
+                return Optional.of(new FilingView.Present(closed(REJECTED, 3, ProcessingStatus.REJECTED)));
+            }
+            if (filingId.value().equals(WITHDRAWN)) {
+                return Optional.of(new FilingView.Present(closed(WITHDRAWN, 4, ProcessingStatus.WITHDRAWN)));
+            }
             Instant completed = filingId.value().equals(IN) ? Instant.parse("2026-06-26T15:00:00Z")
                     : Instant.parse("2026-05-04T16:00:00Z");
             return Optional.of(new FilingView.Destroyed(new Tombstone(filingId.value(), "pleasure-craft-licenses",
@@ -108,8 +145,7 @@ class NoticeAloneTest {
         }
 
         @Override
-        public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key,
-                org.fpsot.psc.registry.api.Actor actor) {
+        public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key) {
             throw new UnsupportedOperationException();
         }
 
