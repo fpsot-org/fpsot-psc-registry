@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+= Functionalities
+:description: What the registry capability does, and the REST paths that serve each function.
+
+== Filings
+
+A client submits a filing, and the register stores it in its first processing status.
+At completion, the register asks the decision service about eligibility, fees and exemptions.
+A completion either completes the filing or rejects it with a reason.
+The register refuses a completion that the actor may not make.
+A withdrawal ends a filing that the register has not completed.
+No operation edits the content of a filing or deletes it, under REG-104.
+
+Every write takes an `Idempotency-Key` header, and a write without one answers 400.
+The same key with the same request returns the first answer.
+The same key with another request answers 422, and a request that still runs answers 409.
+
+== State and history
+
+The register derives its rows from the filings by replay, under REG-043.
+Each row has a valid time and a record time.
+A reader asks for the state at any pair of those instants.
+A destruction filing removes content and leaves a tombstone.
+The replay then shows that content as destroyed at every record time.
+
+== Seal, chain and log
+
+Each completed filing gets a sequence number, a seal, a chain entry and a leaf in the log.
+The seal is SHA-256 over the salted canonical JSON of the filing.
+The log is an RFC 6962 tree per shard, and a shard is `<domain>/<register>-<year>`.
+A rejected or withdrawn filing gets the same seal, chain entry and log leaf, but no rows.
+
+== Reads, searches and extracts
+
+A public view, a search and a certified extract each follow the visibility rules of the profile.
+A search and an extract are writes, because the register records them.
+
+== Events
+
+Each completed filing raises `org.fpsot.registry.filing.recorded`.
+A filing that changes rows also raises `org.fpsot.registry.state.changed`.
+The capability writes each event to its outbox in the transaction of the filing.
+The application relays the outbox, and the reference assembly shows one relay.
+
+== REST paths
+
+[cols="2,3",options="header"]
+|===
+|Path |Use
+
+|`POST /registry/v1/filings` |Submit a filing.
+|`+GET /registry/v1/filings/{filingId}+` |Read a filing.
+|`+POST /registry/v1/filings/{filingId}/completions+` |Complete a filing.
+|`+POST /registry/v1/filings/{filingId}/withdrawals+` |Withdraw a filing.
+|`+GET /registry/v1/registers/{registerCode}/snapshot+` |Read the state at a valid time and a record time.
+|`+GET /registry/v1/registers/{registerCode}/chain+` |Read the chain.
+|`+GET /registry/v1/registers/{registerCode}/tombstones+` |Read the tombstones.
+|`+GET /registry/v1/registers/{registerCode}/log/{year}+` |Read a log shard and its checkpoint.
+|`+POST /registry/v1/registers/{registerCode}/searches+` |Search a register.
+|`+POST /registry/v1/registers/{registerCode}/extracts+` |Issue an extract.
+|`GET /registry/v1/openapi` |Redirect to the OpenAPI document of the capability.
+|===
+
+Errors follow the problem details of RFC 9457.
+A problem may carry the members `reason`, `firstFilingId` and `rejectionReason`.

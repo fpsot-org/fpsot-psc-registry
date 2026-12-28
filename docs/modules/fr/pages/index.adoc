@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+= Capacité registre
+:description: La capacité registre de FPSOT : son identifiant, sa version, ses modules et ce qu’elle revendique.
+
+La capacité registre est un moteur de registre public construit en modules d’extension Quarkus.
+Elle tient les déclarations et en dérive des lignes bitemporelles.
+Elle scelle chaque déclaration dans une chaîne.
+Chaque registre écrit aussi un journal de transparence.
+Un organisme ajoute la capacité à sa propre application Quarkus, ou l’appelle dans un autre processus.
+
+== Identifiant
+
+[cols="1,3"]
+|===
+|Identifiant de capacité |`registry`
+|Dépôt |`fpsot-psc-registry`
+|Identifiant de groupe |`org.fpsot.psc.registry`
+|Paquet racine |`org.fpsot.psc.registry`
+|Préfixe de configuration |`fpsot.registry.`
+|Chemin de base REST |`/registry/v1`
+|Schéma de base de données |`registry`
+|Nom de capacité d’extension |`org.fpsot.psc.registry`
+|Version |0.1.0
+|État |`experimental`
+|Flux Quarkus |3.40
+|Licence |Apache-2.0
+|===
+
+== Ce qu’est cette version
+
+La version 0.1.0 est la preuve de concept de la spécification FPSOT sur les capacités.
+Elle construit chaque genre de module que la spécification nomme.
+Elle exécute les huit démonstrations de CAP-903.
+Le xref:proof-of-concept.adoc[rapport de preuve de concept] consigne ce que Quarkus a dit à chaque étape.
+
+Le comportement vient de la spécification FPSOT sur les registres, version 0.2.0.
+Le vérificateur de cette spécification réussit sur l’exportation de l’assemblage de référence.
+
+== Revendications et déclarations
+
+La capacité revendique la classe `core` de REG-002.
+Elle revendique les classes `core`, `service` et `deployable` de CAP-003.
+La xref:requirements.adoc[page des exigences] énumère les règles derrière chaque revendication.
+
+La capacité ne revendique aucun effet juridique, selon REG-003.
+La conformité montre qu’un registre peut produire les enregistrements que plusieurs lois demandent.
+Seul l’organisme qui tient un registre, avec ses conseillers juridiques, peut dire ce que sa loi demande.
+
+La capacité ne revendique aucun profil de la spécification sur le journal des enregistrements signés en v0.1.
+Le cachet et le journal sont un substitut d’essai, dont les points de contrôle ne sont pas signés.
+
+Le mode intégré désigne une application Quarkus, selon CAP-506.
+La capacité ne prétend pas tourner intégrée dans un hôte qui n’est pas une application Quarkus.
+
+== Comment ces pages suivent GovStack
+
+Les pages suivent l’ordre des sections du gabarit de spécification de GovStack, selon CAP-807.
+L’ordre commence par l’identifiant, l’historique des versions et la terminologie.
+Il continue avec les fonctionnalités, les exigences, les structures de données et les flux de travail.
+Il finit par les essais et les autres ressources.
+Les pages de référence viennent ensuite.

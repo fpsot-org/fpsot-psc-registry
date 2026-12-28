@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+= Fonctionnalités
+:description: Ce que fait la capacité registre, et les chemins REST qui servent chaque fonction.
+
+== Déclarations
+
+Un client soumet une déclaration, et le registre la stocke dans son premier état de traitement.
+À l’achèvement, le registre interroge le service de décision sur l’admissibilité, les frais et les exemptions.
+Un achèvement complète la déclaration, ou la rejette avec un motif.
+Le registre refuse un achèvement que l’acteur n’a pas le droit de faire.
+Un retrait met fin à une déclaration que le registre n’a pas achevée.
+Aucune opération ne modifie le contenu d’une déclaration ni ne la supprime, selon REG-104.
+
+Chaque écriture prend un en-tête `Idempotency-Key`, et une écriture sans en-tête reçoit 400.
+La même clé avec la même requête renvoie la première réponse.
+La même clé avec une autre requête reçoit 422, et une requête encore en cours reçoit 409.
+
+== État et historique
+
+Le registre dérive ses lignes des déclarations par rejeu, selon REG-043.
+Chaque ligne a un temps de validité et un moment d’enregistrement.
+Un lecteur demande l’état à toute paire de ces instants.
+Une déclaration de destruction retire du contenu et laisse une trace de destruction.
+Le rejeu montre alors ce contenu comme détruit à tout moment d’enregistrement.
+
+== Cachet, chaîne et journal
+
+Chaque déclaration achevée reçoit un numéro de séquence, un cachet, une entrée de chaîne et une feuille du journal.
+Le cachet est un SHA-256 du JSON canonique salé de la déclaration.
+Le journal est un arbre RFC 6962 par tranche, et une tranche se nomme `<domain>/<register>-<year>`.
+Une déclaration rejetée ou retirée reçoit le même cachet, la même entrée et la même feuille, mais aucune ligne.
+
+== Lectures, recherches et extraits
+
+Une vue publique, une recherche et un extrait certifié suivent chacun les règles de visibilité du profil.
+Une recherche et un extrait sont des écritures, car le registre les enregistre.
+
+== Événements
+
+Chaque déclaration achevée émet `org.fpsot.registry.filing.recorded`.
+Une déclaration qui change des lignes émet aussi `org.fpsot.registry.state.changed`.
+La capacité écrit chaque événement dans sa boîte d’envoi, dans la transaction de la déclaration.
+L’application relaie la boîte d’envoi, et l’assemblage de référence en montre un relais.
+
+== Chemins REST
+
+[cols="2,3",options="header"]
+|===
+|Chemin |Usage
+
+|`POST /registry/v1/filings` |Soumettre une déclaration.
+|`+GET /registry/v1/filings/{filingId}+` |Lire une déclaration.
+|`+POST /registry/v1/filings/{filingId}/completions+` |Achever une déclaration.
+|`+POST /registry/v1/filings/{filingId}/withdrawals+` |Retirer une déclaration.
+|`+GET /registry/v1/registers/{registerCode}/snapshot+` |Lire l’état à un temps de validité et à un moment d’enregistrement.
+|`+GET /registry/v1/registers/{registerCode}/chain+` |Lire la chaîne.
+|`+GET /registry/v1/registers/{registerCode}/tombstones+` |Lire les traces de destruction.
+|`+GET /registry/v1/registers/{registerCode}/log/{year}+` |Lire une tranche du journal et son point de contrôle.
+|`+POST /registry/v1/registers/{registerCode}/searches+` |Chercher dans un registre.
+|`+POST /registry/v1/registers/{registerCode}/extracts+` |Délivrer un extrait.
+|`GET /registry/v1/openapi` |Rediriger vers le document OpenAPI de la capacité.
+|===
+
+Les erreurs suivent les détails de problème de la RFC 9457.
+Un problème peut porter les membres `reason`, `firstFilingId` et `rejectionReason`.

@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+= Provider types
+:description: The public types of the registry capability that an adopter may implement, and the ones that it only calls.
+
+Every public type of the capability is either a provider type or a consumer type, under CAP-207.
+An adopter implements a provider type, and only calls a consumer type.
+An abstract method added to a provider type is a major change.
+
+== Provider types
+
+Six provider types live in the API module.
+The runtime module gives each one a default, exposed as a `@DefaultBean` with `@Priority(1000)`.
+Each default carries the qualifier `@Identifier("registry")`, and a replacement carries it too.
+
+[cols="2,3,3",options="header"]
+|===
+|Type |What it does |Default in v0.1
+
+|`PartyDirectory`
+|Tells whether a party exists and gives its type.
+|`InMemoryPartyDirectory`, which reads the file of `fpsot.registry.parties-file`.
+
+|`DecisionService`
+|Decides eligibility, fees and exemptions.
+|`StubDecisionService`, which answers `decided` or `not-applicable` and gives each decision a UUIDv7 record id.
+
+|`SealAndLog`
+|Seals a filing and keeps the transparency log.
+|`StandInSealAndLog`, a fixture stand-in: compact sorted JSON, a 32-byte salt, SHA-256 and an RFC 6962 tree per shard, with unsigned checkpoints.
+
+|`AuthorizationEngine`
+|Allows or denies an action of an actor on a resource.
+|`DenyByDefaultAuthorization`, which allows the actors of `fpsot.registry.authorization.allow-actors` and the role `registrar`.
+
+|`EventPublisher`
+|Publishes the events of a register.
+|`OutboxEventPublisher`, which writes each event to `registry.outbox_event`.
+
+|`Clock`
+|Gives the current instant.
+|The system clock, or the test clock when `fpsot.registry.clock=fixed`.
+|===
+
+`DocumentStore` waits for v0.2.
+
+== The port and the provider types
+
+`FilingService` is the port of the capability.
+Other capabilities call it, and the capability ships both of its implementations: the embedded adapter and the client.
+Each of its operations runs in its own transaction, with `@Transactional(REQUIRES_NEW)`, under CAP-500.
+
+The six provider types are not ports.
+Their implementations join the transaction of the port operation that calls them.
+A replacement `EventPublisher` therefore writes inside the transaction that completes the filing.
+It should write to an outbox, never to a broker directly.
+
+== Consumer types
+
+Every other public type of the API module is a consumer type.
+These are the requests, the results, the problem types and members, the exceptions and the event payloads.
+An adopter only calls `FilingService`, and so it is a consumer type for the adopter.

@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: Apache-2.0
+= GovStack alignment
+:description: The GovStack building block that the registry capability aligns with, and in which deployment mode.
+
+The registry capability aligns with the GovStack Digital Registries building block, version 3.0-alpha, under CAP-004.
+It aligns in one deployment mode only.
+That mode is a `deployable` assembly in embedded mode, which serves the REST contract in its own container.
+It claims no GovStack compliance.
+
+An embedded deployment never claims GovStack compliance.
+GovStack asks a building block to share no database, file system or memory with another block.
+An embedded capability shares the process and the database of the application by design.
+
+Version 0.1 ships no GovStack adapter.
+REG-107 lets a register offer one that maps each GovStack requirement it claims to a rule of the registry specification.
+The alignment page of the registry specification maps the main requirements:
+
+[cols="2,2,3",options="header"]
+|===
+|GovStack |Registry specification |Note
+
+|Schema creation |Domain pack, under REG-100 |A pack is released data, not a schema made at run time.
+|Update and delete of a record |A new filing, under REG-020 and REG-022 |An adapter turns each update into a filing.
+|DRS-8, logging of each read of personal data |REG-076 |An audit event.
+|DRS-37, the data owner sees who read their data |REG-077 |A SHOULD in the registry specification.
+|Logical record kept on deletion |REG-044 and REG-093 |The destruction filing is the lawful hard deletion.
+|===
+
+The section order of these pages follows the GovStack specification template, under CAP-807.

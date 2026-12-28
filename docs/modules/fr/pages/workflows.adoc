@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: Apache-2.0
+= Flux de travail et démarrage
+:description: Comment ajouter la capacité registre à une application Quarkus en mode intégré ou en mode distant, et comment une déclaration la traverse.
+
+== Importer la nomenclature
+
+Importez d’abord `quarkus-bom`, puis la nomenclature (BOM) de la capacité, selon CAP-302.
+
+[source,xml]
+----
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>io.quarkus.platform</groupId>
+      <artifactId>quarkus-bom</artifactId>
+      <version>3.40.2.1</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-bom</artifactId>
+      <version>0.1.0</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+----
+
+== Mode intégré
+
+Ajoutez `fpsot-psc-registry-runtime` sans version.
+Quarkus ajoute de lui-même le module de déploiement.
+L’application règle ensuite la source de données, l’unité de persistance et les migrations de la capacité, selon CAP-401.
+
+[source,properties]
+----
+quarkus.datasource.registry.db-kind=postgresql
+quarkus.datasource.registry.jdbc.url=${REGISTRY_DB_URL}
+quarkus.datasource.registry.username=${REGISTRY_DB_USER}
+quarkus.datasource.registry.password=${REGISTRY_DB_PASSWORD}
+quarkus.hibernate-orm.registry.datasource=registry
+quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
+quarkus.hibernate-orm.registry.database.default-schema=registry
+quarkus.hibernate-orm.registry.schema-management.strategy=validate
+quarkus.flyway.registry.locations=db/migration/registry
+quarkus.flyway.registry.schemas=registry
+%dev,test.quarkus.flyway.registry.migrate-at-start=true
+%prod.quarkus.flyway.registry.clean-disabled=true
+fpsot.registry.register-codes=pleasure-craft-licenses
+----
+
+Le profil `prod` ne fait pas de migration au démarrage.
+Au premier démarrage d’une construction de production, réglez `QUARKUS_FLYWAY_REGISTRY_MIGRATE_AT_START=true` dans l’environnement.
+L’assemblage de référence demande aussi `QUARKUS_FLYWAY_NOTICE_MIGRATE_AT_START=true` pour sa capacité d’essai `notice`.
+
+La vérification de disponibilité `fpsot-psc-registry` signale un état bas tant que la source de données `registry` est inactive.
+L’application garde son interface de gestion sur le port 9000, selon CAP-405.
+
+== Mode distant
+
+Construisez avec `fpsot.registry.mode=remote` et ajoutez `fpsot-psc-registry-client`.
+Réglez l’URL du service de registre à l’exécution.
+
+[source,properties]
+----
+fpsot.registry.mode=remote
+quarkus.rest-client.registry.url=https://registry.example.org
+----
+
+Le module client fournit `FilingService`, donc le code de l’application reste le même.
+Le client règle un délai d’expiration et un disjoncteur sur chaque appel, et ne relance que les appels idempotents.
+Le client REST démarre à sa première utilisation.
+Une URL absente fait donc échouer le premier appel, et non le démarrage.
+Cet appel lève alors `RegistryUnavailableException`.
+
+En mode distant, le module de déploiement règle trois clés à `false` :
+`quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` et `quarkus.flyway.registry.active`.
+La clé `quarkus.hibernate-orm.registry.packages` et la source de données `registry` restent obligatoires dans cette version.
+Chaque chemin sous `/registry/v1` répond 404 en mode distant.
+
+== La vie d’une déclaration
+
+. Le client envoie `POST /registry/v1/filings` avec une `Idempotency-Key`.
+Le registre vérifie les parties de la déclaration avec le `PartyDirectory`.
+
+. Le registre stocke la déclaration dans son premier état de traitement.
+
+. Le client demande au registre d’achever la déclaration.
+Le registre vérifie l’acteur avec l’`AuthorizationEngine` et interroge le `DecisionService`.
+Il achève ensuite la déclaration ou la rejette.
+
+. Dans la même transaction, le registre donne à la déclaration son numéro de séquence.
+Il demande à `SealAndLog` le cachet et la feuille du journal.
+Il écrit l’entrée de chaîne, les lignes du rejeu et les événements dans la boîte d’envoi.
+
+. Le relais de l’application publie les événements de la boîte d’envoi.
+
+`FilingService` exécute chaque appel dans sa propre transaction, selon CAP-500.
+Les six types fournisseurs rejoignent cette transaction.

@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+= Essais
+:description: Les couches d’essai de la capacité registre et les commandes qui les exécutent.
+
+== Couches
+
+[cols="2,3,2",options="header"]
+|===
+|Couche |Ce qu’elle prouve |Où
+
+|JUnit ordinaire
+|Le modèle, le rejeu, la forme canonique, la vérification de la chaîne et les ports, sans Quarkus : la classe `core`
+|`model`, `rules`, `api`
+
+|`QuarkusExtensionTest`
+|Les voies de remplacement, l’égalité, le fournisseur absent, le mode, les contrôles de configuration et l’enregistrement natif
+|`deployment`
+
+|`@QuarkusIntegrationTest`
+|La composition, deux schémas, deux documents OpenAPI, l’idempotence, le relais de la boîte d’envoi, la santé et les métriques, les deux modes
+|`app`
+
+|Cucumber
+|Les scénarios de la capacité et du registre des embarcations de plaisance, en anglais et en français
+|`app/src/test/resources/features/`
+
+|Conformité
+|Le vérificateur de la spécification sur les registres sur l’exportation de l’assemblage
+|`scripts/run-conformance.sh`
+|===
+
+Chaque scénario porte l’étiquette de la règle qu’il prouve, comme `@CAP-201`.
+Les fichiers de scénarios anglais et français portent les mêmes étiquettes dans le même ordre.
+
+== Commandes
+
+La construction complète exécute chaque essai, sauf ceux du mode distant :
+
+[source,shell]
+----
+./mvnw -B -T 8 verify
+----
+
+La preuve des deux modes demande deux constructions de l’assemblage de référence :
+
+[source,shell]
+----
+./mvnw -B -T 8 -pl app -am verify -Ppodman -Dquarkus.container-image.build=true
+./mvnw -B -T 8 -pl app -am verify -Dfpsot.app.mode=remote
+----
+
+L’exécution native emploie la même suite contre l’exécutable :
+
+[source,shell]
+----
+./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=false
+----
+
+Le profil natif limite `native-image` à huit fils et à 6 Go, une limite pour les hôtes de construction partagés.
+
+== La construction d’essai et ses montages
+
+Le profil Maven `it` de l’assemblage construit le profil `test` de Quarkus.
+Il est actif sauf si `skipITs` vaut `true`.
+Cette construction contient deux montages sous `/registry/test/` : `clock` règle l’horloge d’essai et `salts` lit les sels.
+Chaque montage répond 404 sauf si l’exécution règle `fpsot.app.fixtures=true`.
+Une construction `prod`, faite avec `-DskipITs`, ne contient aucun montage.
+
+L’horloge d’essai met en œuvre TST-029.
+Une construction d’essai règle `fpsot.registry.clock=fixed` et `fpsot.registry.clock-fixed-at`.
+Chaque étape d’un essai déplace alors l’horloge à l’instant du jeu d’essai.
+
+== Composition avec une seconde capacité
+
+L’assemblage contient la capacité synthétique `notice`, selon CAP-902.
+Elle possède le schéma `notice`, le préfixe `fpsot.notice` et le chemin `/notice/v1/periods`.
+Elle compte les déclarations d’une période par `FilingService`, dans l’un ou l’autre mode.
+`DescriptorsTest` vérifie que chaque capacité déclare son propre préfixe de configuration.

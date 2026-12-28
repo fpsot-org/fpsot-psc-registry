@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: Apache-2.0
+# The catalog metadata of the registry capability (CAP-805).
+publiccodeYmlVersion: "0.4"
+name: FPSOT PSC registry
+url: "https://github.com/fpsot-org/fpsot-psc-registry"
+platforms:
+  - linux
+categories:
+  - it-development
+developmentStatus: development
+softwareType: library
+description:
+  en:
+    shortDescription: A public-sector registry engine as Quarkus extension modules, the first FPSOT capability.
+    longDescription: >
+      The registry capability of the Foundation for Public Sector Open
+      Technology keeps filings, derives bitemporal rows from them, seals each
+      filing and chains it in a transparency log. It ships the model, the
+      plain-Java rules and the ports as libraries, Quarkus extension modules
+      that an application adds with one dependency, and a client for a
+      registry that runs in another process. A body replaces any of the six
+      default services, such as the decision service or the authorization
+      engine, with its own bean. Version 0.1.0 is the proof of concept of the
+      FPSOT capability specification: it passes the conformance checker of the
+      FPSOT registry specification on the JVM and as a native executable.
+    features:
+      - Filings, bitemporal rows, tombstones, extracts and searches over REST
+      - A sealed chain per register and a transparency log per shard
+      - Embedded or remote deployment of the same port
+      - Six replaceable services with local defaults
+      - One schema, one configuration prefix and one REST path
+      - JVM and native builds, both tested
+  fr:
+    shortDescription: Un moteur de registre public en modules d’extension Quarkus, la première capacité de FPSOT.
+    longDescription: >
+      La capacité registre de la Foundation for Public Sector Open Technology
+      tient les déclarations, en dérive des lignes bitemporelles, scelle
+      chaque déclaration et l’enchaîne dans un journal de transparence. Elle
+      livre le modèle, les règles Java ordinaires et les ports comme
+      bibliothèques, des modules d’extension Quarkus qu’une application ajoute
+      avec une dépendance, et un client pour un registre qui tourne dans un
+      autre processus. Un organisme remplace l’un des six services par défaut,
+      comme le service de décision ou le moteur d’autorisation, par son propre
+      bean. La version 0.1.0 est la preuve de concept de la spécification FPSOT
+      sur les capacités : elle réussit le vérificateur de conformité de la
+      spécification FPSOT sur les registres sur la JVM et comme exécutable
+      natif.
+    features:
+      - Déclarations, lignes bitemporelles, traces de destruction, extraits et recherches en REST
+      - Une chaîne scellée par registre et un journal de transparence par tranche
+      - Déploiement intégré ou distant du même port
+      - Six services remplaçables avec des valeurs par défaut locales
+      - Un schéma, un préfixe de configuration et un chemin REST
+      - Constructions JVM et native, toutes deux mises à l’essai
+legal:
+  license: Apache-2.0
+maintenance:
+  type: community
+  contacts:
+    - name: FPSOT registry capability maintainers
+localisation:
+  localisationReady: true
+  availableLanguages:
+    - en
+    - fr

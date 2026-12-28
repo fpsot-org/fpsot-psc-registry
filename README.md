@@ -1,14 +1,161 @@
 # fpsot-psc-registry
 
+[Français](README.fr.md)
+
 The registry capability of FPSOT, with the Public Sector Capability id `registry`.
 It implements a public-sector registry engine as Quarkus extension modules.
+The engine keeps filings, derives bitemporal rows, seals each filing and chains it in a transparency log.
 The [capability specification](https://fpsot.org/capability/) defines the modules.
 The [registry specification](https://fpsot.org/registry/) defines the behavior.
 
+Version 0.1.0 is the proof of concept of the capability specification.
+Its status is `experimental`.
+The reference documentation is in `docs/`, in English and in French.
+
+## Coordinates
+
+The group id is `org.fpsot.psc.registry`, and every module shares one version.
+Until 0.1.0 reaches Maven Central, build the modules from source with `./mvnw -B -T 8 install -DskipTests`.
+
+Import the BOM of the capability after `quarkus-bom`, under CAP-302:
+
+```xml
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>io.quarkus.platform</groupId>
+      <artifactId>quarkus-bom</artifactId>
+      <version>3.40.2.1</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-bom</artifactId>
+      <version>0.1.0</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+```
+
 ## Modules
 
+`tools/matrixgen` generates this matrix from the properties of each module POM (CAP-603, CAP-800).
+`scripts/check-matrix.py` compares it with the POMs.
+
+<!-- matrixgen:begin -->
 | Kind | Artifact | Status | Native since |
 |---|---|---|---|
+| model | `fpsot-psc-registry-model` | experimental | 0.1.0 |
+| rules | `fpsot-psc-registry-rules` | experimental | 0.1.0 |
+| api | `fpsot-psc-registry-api` | experimental | 0.1.0 |
+| runtime | `fpsot-psc-registry-runtime` | experimental | 0.1.0 |
+| deployment | `fpsot-psc-registry-deployment` | experimental | 0.1.0 |
+| client | `fpsot-psc-registry-client` | experimental | 0.1.0 |
+| bom | `fpsot-psc-registry-bom` | experimental | JVM only |
+<!-- matrixgen:end -->
+
+The reference assembly `fpsot-psc-registry-app`, the test capability `notice` and the documentation module are not published.
+
+## Getting started: embedded mode
+
+In embedded mode the registry runs inside your Quarkus application.
+Add the runtime module; Quarkus adds the deployment module on its own.
+
+```xml
+<dependency>
+  <groupId>org.fpsot.psc.registry</groupId>
+  <artifactId>fpsot-psc-registry-runtime</artifactId>
+</dependency>
+```
+
+The application owns the datasource, the persistence unit and the migrations of the capability (CAP-401):
+
+```properties
+quarkus.datasource.registry.db-kind=postgresql
+quarkus.datasource.registry.jdbc.url=${REGISTRY_DB_URL}
+quarkus.datasource.registry.username=${REGISTRY_DB_USER}
+quarkus.datasource.registry.password=${REGISTRY_DB_PASSWORD}
+quarkus.hibernate-orm.registry.datasource=registry
+quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
+quarkus.hibernate-orm.registry.database.default-schema=registry
+quarkus.hibernate-orm.registry.schema-management.strategy=validate
+quarkus.flyway.registry.locations=db/migration/registry
+quarkus.flyway.registry.schemas=registry
+%dev,test.quarkus.flyway.registry.migrate-at-start=true
+fpsot.registry.register-codes=pleasure-craft-licenses
+```
+
+The REST API is under `/registry/v1`, and its OpenAPI document is at `/registry/v1/openapi`.
+The data lives in the schema `registry` of PostgreSQL.
+The capability writes its events to its own outbox table, `registry.outbox_event`.
+Your application relays them; the reference assembly shows one relay, `OutboxRelay`.
+
+The `prod` profile never migrates on its own.
+On the first start of a production build, set `QUARKUS_FLYWAY_REGISTRY_MIGRATE_AT_START=true`.
+The reference assembly also needs `QUARKUS_FLYWAY_NOTICE_MIGRATE_AT_START=true` for its test capability.
+
+## Getting started: remote mode
+
+In remote mode your application calls a registry that runs in another process.
+Build with `fpsot.registry.mode=remote` and add the client module:
+
+```xml
+<dependency>
+  <groupId>org.fpsot.psc.registry</groupId>
+  <artifactId>fpsot-psc-registry-client</artifactId>
+</dependency>
+```
+
+```properties
+fpsot.registry.mode=remote
+quarkus.rest-client.registry.url=https://registry.example.org
+```
+
+The client module provides the port `FilingService`, so your code stays the same in both modes.
+Both modes throw `RegistryProblemException` and `RegistryUnavailableException` of the API module.
+The mode is a build-time key: a value set at run time changes nothing.
+
+In this release the assembly keys of CAP-401 stay mandatory in remote mode too.
+These are `quarkus.hibernate-orm.registry.packages` and the datasource `registry`.
+In remote mode the deployment module sets three keys to `false`:
+`quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` and `quarkus.flyway.registry.active`.
+
+## Conformance
+
+The capability claims these conformance classes:
+
+- `core` under REG-002 of the registry specification.
+- `core`, `service` and `deployable` under CAP-003 of the capability specification.
+
+`scripts/run-conformance.sh` runs the unmodified checker of the registry specification on the REST export of the reference assembly.
+It pins the checker at the commit `becbbddc84d9862863d4c7833b23acdd86f4dbbd`, the tag v0.2.0.
+`FPSOT_SPEC_REGISTRY` names a local clone for an offline run.
+
+No legal effect is claimed (REG-003).
+Conformance shows that a register can produce the records that several laws ask for.
+Only the body that keeps a register, with its counsel, can say what its law asks.
+
+No profile of the signed-records log specification is claimed in v0.1.
+The seal and the log of this release are a fixture stand-in: SHA-256 over salted canonical JSON and an RFC 6962 tree.
+Their checkpoints are not signed.
+
+Embedded mode means a Quarkus application (CAP-506).
+The capability does not claim to run embedded in a host that is not a Quarkus application.
+
+## The six ports and their defaults
+
+The API module declares six provider types, and the runtime module gives each one a local default:
+`PartyDirectory`, `DecisionService`, `SealAndLog`, `AuthorizationEngine`, `EventPublisher` and `Clock`.
+The decision service is a stub that answers `decided` or `not-applicable`.
+The authorization engine denies by default and reads a test allow-list.
+`DocumentStore` waits for v0.2.
+
+The clock is the system clock.
+A test or dev build may set `fpsot.registry.clock=fixed` to get a settable test clock, under TST-029.
+A `prod` build with that value fails, and so does a production start.
 
 ## Reference assembly
 
@@ -25,7 +172,11 @@ A build with `-DskipITs` is a `prod` build, without the fixtures.
 The first build runs the embedded mode and builds the container image, here with Podman.
 The second build runs the remote mode against that image; it fails when the image is absent or stale.
 `-Dfpsot.app.allow-missing-image=true` lets the remote tests skip instead.
-`scripts/run-conformance.sh` runs the checker of the registry specification on the export of `ConformanceExportIT`.
+
+The remote wiring of the tests is a proof-of-concept simplification.
+The server is the embedded test image, and the remote build of the same assembly calls it.
+That remote build still holds the runtime module, inactive, because one assembly proves both modes.
+CAP-507 asks a remote assembly to leave the runtime module out, and this proof does not show that layout.
 
 The native build runs `native-image` in a pinned Mandrel builder container, then the same tests against the executable.
 The second command builds the native `prod` container image.
@@ -34,3 +185,12 @@ The second command builds the native `prod` container image.
 ./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=false
 ./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=true -DskipITs
 ```
+
+## Documentation
+
+`./mvnw -B -T 8 -Pdocs -pl docs -am package -DskipTests` regenerates the configuration reference under `docs/modules/ROOT/partials/config/`.
+The Antora component `fpsot-psc-registry` lives in `docs/`.
+
+## License
+
+Apache-2.0. See `LICENSE` and `NOTICE`.

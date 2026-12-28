@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+= Types fournisseurs
+:description: Les types publics de la capacité registre qu’un adoptant peut mettre en œuvre, et ceux qu’il ne fait qu’appeler.
+
+Chaque type public de la capacité est soit un type fournisseur, soit un type consommateur, selon CAP-207.
+Un adoptant met en œuvre un type fournisseur, et ne fait qu’appeler un type consommateur.
+Une méthode abstraite ajoutée à un type fournisseur est un changement majeur.
+
+== Types fournisseurs
+
+Six types fournisseurs résident dans le module d’API.
+Le module d’exécution donne à chacun une valeur par défaut, exposée comme `@DefaultBean` avec `@Priority(1000)`.
+Chaque valeur par défaut porte le qualificateur `@Identifier("registry")`, et un remplaçant le porte aussi.
+
+[cols="2,3,3",options="header"]
+|===
+|Type |Ce qu’il fait |Valeur par défaut en v0.1
+
+|`PartyDirectory`
+|Dit si une partie existe et donne son type.
+|`InMemoryPartyDirectory`, qui lit le fichier de `fpsot.registry.parties-file`.
+
+|`DecisionService`
+|Décide de l’admissibilité, des frais et des exemptions.
+|`StubDecisionService`, qui répond `decided` ou `not-applicable` et donne à chaque décision un identifiant UUIDv7.
+
+|`SealAndLog`
+|Scelle une déclaration et tient le journal de transparence.
+|`StandInSealAndLog`, un substitut d’essai : JSON compact trié, sel de 32 octets, SHA-256 et arbre RFC 6962 par tranche, avec des points de contrôle non signés.
+
+|`AuthorizationEngine`
+|Permet ou refuse une action d’un acteur sur une ressource.
+|`DenyByDefaultAuthorization`, qui permet les acteurs de `fpsot.registry.authorization.allow-actors` et le rôle `registrar`.
+
+|`EventPublisher`
+|Publie les événements d’un registre.
+|`OutboxEventPublisher`, qui écrit chaque événement dans `registry.outbox_event`.
+
+|`Clock`
+|Donne l’instant courant.
+|L’horloge du système, ou l’horloge d’essai quand `fpsot.registry.clock=fixed`.
+|===
+
+`DocumentStore` attend la v0.2.
+
+== Le port et les types fournisseurs
+
+`FilingService` est le port de la capacité.
+D’autres capacités l’appellent, et la capacité livre ses deux mises en œuvre : l’adaptateur intégré et le client.
+Chacune de ses opérations s’exécute dans sa propre transaction, avec `@Transactional(REQUIRES_NEW)`, selon CAP-500.
+
+Les six types fournisseurs ne sont pas des ports.
+Leurs mises en œuvre rejoignent la transaction de l’opération du port qui les appelle.
+Un `EventPublisher` de remplacement écrit donc dans la transaction qui achève la déclaration.
+Il devrait écrire dans une boîte d’envoi, jamais directement dans un courtier de messages.
+
+== Types consommateurs
+
+Chaque autre type public du module d’API est un type consommateur.
+Ce sont les requêtes, les résultats, les types et membres de problème, les exceptions et les contenus d’événements.
+Un adoptant ne fait qu’appeler `FilingService`, qui est donc pour lui un type consommateur.

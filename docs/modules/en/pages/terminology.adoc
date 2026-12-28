@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: Apache-2.0
+= Terminology
+:description: The terms that these pages use, with the specification that defines each one.
+
+The FPSOT term base defines most of these terms.
+The file `TERMS-NEEDED.md` of the repository lists the French terms that the term base lacks.
+
+Capability:: A versioned set of models, rules, contracts and software for one public-sector function, under CAP-001.
+
+Block:: One Quarkus extension or plain-Java module of a capability that an adopter takes or leaves.
+
+Port:: A Java interface of the API module that a local adapter and a remote adapter both implement.
+Here the port is `FilingService`.
+
+Provider type:: A public type that an adopter implements, such as `DecisionService`, under CAP-207.
+
+Consumer type:: A public type that an adopter only calls, such as `FilingView`.
+
+Override route:: One of the two ways to replace a default.
+The ways are a bean of the same type, or a selected alternative.
+
+Deployment mode:: `embedded` or `remote`, chosen by the build property `fpsot.registry.mode`.
+
+Embedded mode:: The registry runs inside the Quarkus application of the body.
+
+Remote mode:: The application calls a registry that runs in another process, through the client module.
+
+Reference assembly:: The module `app`, which composes every block for the tests and is never a product.
+
+Register:: An authoritative list of things or people that a body keeps, such as pleasure-craft licenses.
+
+Filing:: A request or a notice that a register records and never edits.
+
+Tombstone:: What a destruction filing leaves in place of the content it destroys.
+
+Chain:: The sequence of sealed filings of a register, each one linked to the one before.
+
+Transparency log:: An append-only Merkle tree of the seals of a register, cut in yearly shards.
+
+Checkpoint:: The size and root hash of a log shard at one moment.
+
+Domain pack:: Released data that sets the filing types and the fields of one domain, such as pleasure craft.
+
+Jurisdiction profile:: Released data that sets the rules of one jurisdiction, such as `ca-qc`.
+
+Outbox:: A table in the schema of the capability where each event waits for a relay.
+
+Fixture stand-in:: A default that behaves like the real service for tests.
+The seal and the log of v0.1 are one.
+
+Test clock:: A clock that a test build sets by hand, under TST-029.

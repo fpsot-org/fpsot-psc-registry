@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+= Requirements and conformance
+:description: The conformance classes that the registry capability claims, the rules behind each claim and the known limits of v0.1.
+
+== Conformance claims
+
+[cols="2,1,3",options="header"]
+|===
+|Specification |Classes |Proof
+
+|FPSOT registry specification 0.2.0, REG-002
+|`core`
+|The unmodified checker of the specification passes on the export of the reference assembly, and its 59 mutation cases fail.
+
+|FPSOT capability specification 0.1, CAP-003
+|`core`, `service`, `deployable`
+|Plain JUnit tests prove `core`, and the suite of the reference assembly proves `service` and `deployable` on the JVM, natively and in a container.
+|===
+
+`scripts/run-conformance.sh` takes the checker at the commit `becbbddc84d9862863d4c7833b23acdd86f4dbbd`, the tag v0.2.0.
+It checks the SHA-256 of each file of the specification before it runs them.
+With `FPSOT_SPEC_REGISTRY` set to a local clone, it reads the files from the Git history of that clone, offline.
+
+== Statements
+
+The capability claims no legal effect, under REG-003.
+Conformance does not state or suggest that a register meets any law.
+It gives an extract or a search result no legal presumption.
+Only the body that keeps a register, with its counsel, can say what its law asks.
+
+The capability claims no profile of the signed-records log specification in v0.1.
+The default `SealAndLog` is a fixture stand-in, and its checkpoints carry no signature.
+
+An embedded deployment is a Quarkus application that adds the blocks as Quarkus extensions, under CAP-506.
+The capability does not claim to run embedded in a host that is not a Quarkus application.
+
+The test clock is settable in test and dev builds only, under TST-029.
+A `prod` build with `fpsot.registry.clock=fixed` fails, and so does a production start with that value.
+
+== Known limits of v0.1
+
+The remote proof uses one assembly for both modes.
+The server is the embedded test image, and the remote build of the same assembly calls it.
+That remote build keeps the runtime module, inactive.
+CAP-507 asks a remote assembly to leave the runtime module out, and this proof does not show that layout.
+
+The assembly keys of CAP-401 stay mandatory in remote mode.
+These are `quarkus.hibernate-orm.registry.packages` and the datasource `registry`.
+Without the package key, the entities of the runtime module join the default persistence unit.
+
+The OpenAPI document declares no `servers` entry, which API-019 asks for.
+`RegistryUnavailableException` answers 500, because API-032 has no problem type for 503.
+The business records lack the activity-key scheme of OBS-071.
+The register publishes a checkpoint only when a client reads the log.
+
+The `state.changed` event of a destruction fails the REG-102 check of the checker of the specification.
+The event follows REG-102, and the checker reads the rule more narrowly.
+The export therefore keeps five events away from the checker.
+A test checks those five on its own.
+The xref:proof-of-concept.adoc[proof-of-concept report] gives the details.

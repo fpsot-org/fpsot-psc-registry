@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Apache-2.0
+= Configuration
+:description: The configuration keys of the registry capability and the Quarkus keys that the assembly sets for it.
+
+== The keys of the capability
+
+Every key of the capability starts with `fpsot.registry.`, under CAP-407.
+One run-time mapping, `RegistryConfig`, declares them all.
+An unknown key under the prefix therefore fails the startup with `SRCFG00050`.
+
+Only the build reads the key `fpsot.registry.mode`.
+The mapping declares it too, so that the check of unknown keys accepts it.
+A value set at run time has no effect.
+
+The `quarkus-config-doc-maven-plugin` generates the reference below from the Javadoc of `RegistryConfig`.
+The Maven profile `docs` runs it: `./mvnw -B -T 8 -Pdocs -pl docs -am package -DskipTests`.
+The French page shows the same English reference, since the Javadoc is in English.
+
+include::ROOT:partial$config/fpsot-psc-registry-runtime.adoc[leveloffset=+1]
+
+== The keys that the assembly sets
+
+The application owns the Quarkus keys of the extensions that the capability relies on, under CAP-401.
+The names of the datasource, the persistence unit and the Flyway configuration are all `registry`.
+
+[cols="3,2",options="header"]
+|===
+|Key |Value
+
+|`quarkus.datasource.registry.db-kind` |`postgresql`
+|`quarkus.datasource.registry.jdbc.url` |The URL of the database
+|`quarkus.hibernate-orm.registry.datasource` |`registry`
+|`quarkus.hibernate-orm.registry.packages` |`org.fpsot.psc.registry.runtime.entity`
+|`quarkus.hibernate-orm.registry.database.default-schema` |`registry`
+|`quarkus.hibernate-orm.registry.schema-management.strategy` |`validate`
+|`quarkus.flyway.registry.locations` |`db/migration/registry`
+|`quarkus.flyway.registry.schemas` |`registry`
+|`%dev,test.quarkus.flyway.registry.migrate-at-start` |`true`
+|`%prod.quarkus.flyway.registry.clean-disabled` |`true`
+|`quarkus.smallrye-openapi.registry.scan-profiles` |`registry`
+|`quarkus.rest-client.registry.url` |The URL of the registry service, in remote mode only
+|`quarkus.rest-client.registry.connect-timeout` |`15000`
+|`quarkus.rest-client.registry.read-timeout` |`30000`
+|===
+
+The package key stays mandatory in remote mode in this release.
+Without it, the entities of the runtime module join the default persistence unit.
+In remote mode the deployment module sets the three `active` keys of `registry` to `false`.
+
+With the management interface on, SmallRye OpenAPI moves the documents to the management port.
+The reference assembly sets `quarkus.smallrye-openapi.management.enabled=false`.
+The redirect of `/registry/v1/openapi` then reaches the document on the main port.

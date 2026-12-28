@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+= Voies de remplacement
+:description: Comment un adoptant remplace une valeur par défaut de la capacité registre, et ce que fait la construction en cas d’égalité ou de fournisseur absent.
+
+Un adoptant remplace une valeur par défaut par l’une de deux voies, selon CAP-201.
+Les deux voies demandent un bean du même type avec le qualificateur `@Identifier("registry")`.
+
+== Voie 1 : effacement
+
+La valeur par défaut est un `@DefaultBean`, donc tout bean ordinaire du même type et du même qualificateur la remplace.
+
+[source,java]
+----
+@ApplicationScoped
+@Identifier("registry")
+class CityDecisionService implements DecisionService {
+    @Override
+    public DecisionResult decide(DecisionRequest request) {
+        // the rules of the body
+    }
+}
+----
+
+== Voie 2 : prise de relais
+
+Une `@Alternative` avec une `@Priority` l’emporte sur tout autre candidat.
+Une méthode productrice peut porter les mêmes annotations.
+
+[source,java]
+----
+@Alternative
+@Priority(2000)
+@ApplicationScoped
+@Identifier("registry")
+class ProvincialDecisionService implements DecisionService {
+    // ...
+}
+----
+
+La clé `quarkus.arc.selected-alternatives` sélectionne aussi une alternative par son nom.
+L’alternative sélectionnée reçoit alors la priorité `Integer.MAX_VALUE` et l’emporte sur toute autre.
+
+== L’égalité
+
+Deux alternatives d’un même type avec la même priorité font échouer la construction.
+Le message est une `AmbiguousResolutionException` qui nomme les deux classes.
+La construction ne choisit jamais au hasard l’un de deux jars.
+
+== Le fournisseur absent
+
+En mode distant sans le module client, aucun bean ne fournit `FilingService`.
+Le module de déploiement fait alors échouer la construction avec un seul message qui nomme la correction :
+
+[source,text]
+----
+fpsot-psc-registry: no FilingService provider; set fpsot.registry.mode to embedded or remote, or add fpsot-psc-registry-client
+----
+
+== Chaînes
+
+Une chaîne est un type dont tous les beans s’exécutent, dans l’ordre de leur `@Priority`, la plus haute d’abord.
+Un membre d’une chaîne doit être un bean ordinaire.
+Une seule `@Alternative` dans une chaîne retire chaque membre ordinaire.
+Une chaîne ne partage donc jamais son type Java avec un port à fournisseur unique.
+La capacité n’a aucun type de chaîne en v0.1.
+
+Les essais `OverrideByDefaultBeanTest`, `OverrideByAlternativeTest`, `OverrideByAlternativeProducerTest`, `OverrideBySelectedAlternativesTest`, `TieFailsBuildTest`, `MissingProviderFailsBuildTest`, `ChainOrderTest` et `ChainWithAlternativeTest` prouvent chaque énoncé de cette page.
+Le xref:proof-of-concept.adoc[rapport de preuve de concept] cite ce qu’ils ont affiché.
