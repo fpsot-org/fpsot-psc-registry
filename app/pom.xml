@@ -258,6 +258,45 @@
       </properties>
     </profile>
     <profile>
+      <!-- The native build of the assembly (demonstration 7): -Dnative also activates the native profile
+           of the parent. The builder runs in a container, so the build host needs no GraalVM. -->
+      <id>native</id>
+      <activation>
+        <property>
+          <name>native</name>
+        </property>
+      </activation>
+      <properties>
+        <quarkus.native.container-build>true</quarkus.native.container-build>
+        <quarkus.native.container-runtime>podman</quarkus.native.container-runtime>
+        <!-- COD-209: Mandrel 25 builder pinned by digest; tag jdk-25 (Mandrel 25.0.5.1-Final), read 2026-12-27. -->
+        <quarkus.native.builder-image>quay.io/quarkus/ubi9-quarkus-mandrel-builder-image@sha256:cbceaaeb4d048a7ae67137a111a0e5573fdd8d2b3f2c035df2a92ad487e038f4</quarkus.native.builder-image>
+        <quarkus.native.builder-image.pull>missing</quarkus.native.builder-image.pull>
+        <!-- CAP-605: the executable runs on hardware the build does not know. -->
+        <quarkus.native.march>compatibility</quarkus.native.march>
+        <!-- COD-209: memory and thread caps for shared build hosts; CAP-606: the build output JSON,
+             written next to native-image.args in the native-image source directory. -->
+        <quarkus.native.native-image-xmx>6g</quarkus.native.native-image-xmx>
+        <quarkus.native.additional-build-args>--parallelism=8,-J-XX:TieredStopAtLevel=1,-H:BuildOutputJSONFile=native-build-output.json</quarkus.native.additional-build-args>
+        <!-- CAP-607: the native image runs as the non-root user of the Quarkus native images. -->
+        <quarkus.jib.user>1001</quarkus.jib.user>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <systemPropertyVariables>
+                <!-- COD-210: the integration tests run against the native executable. -->
+                <quarkus.test.integration-test-artifact-type>native</quarkus.test.integration-test-artifact-type>
+              </systemPropertyVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
       <!-- Jib loads the image with Podman instead of Docker: -Ppodman. -->
       <id>podman</id>
       <properties>
