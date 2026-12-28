@@ -13,7 +13,7 @@ import java.util.Map;
 public record Extensions(Map<String, Object> extra) {
 
     /**
-     * Creates the record; missing extra members become an empty map.
+     * Creates the record: missing extra members become an empty map.
      */
     public Extensions {
         extra = extra == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(extra));

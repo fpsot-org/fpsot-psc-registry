@@ -13,7 +13,7 @@ import java.util.List;
 public record FilingChanges(RowSet opens, List<RowReference> ends, List<Restatement> restates) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing list becomes an empty list.
      */
     public FilingChanges {
         ends = ends == null ? List.of() : List.copyOf(ends);

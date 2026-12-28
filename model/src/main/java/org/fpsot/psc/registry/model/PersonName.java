@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.model;
 
+import java.util.Objects;
+
 /**
  * Mirrors the LinkML class {@code PersonName} of the party model, version 0.1.2.
  *
@@ -13,4 +15,11 @@ package org.fpsot.psc.registry.model;
  */
 public record PersonName(String nameType, String language, DateInterval validity, String fullName, String givenNames,
         String familyName) {
+
+    /**
+     * Creates the record: a missing required value is rejected.
+     */
+    public PersonName {
+        Objects.requireNonNull(fullName, "fullName");
+    }
 }

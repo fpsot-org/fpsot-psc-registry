@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code Organization} of the party model, version 0.1.2.
@@ -18,13 +19,17 @@ public record Organization(String id, Instant createdAt, Instant updatedAt, Exte
         List<OrganizationName> names) implements Party {
 
     /**
-     * Creates the record; a missing list becomes an empty list, and a value outside the narrowed enumeration is rejected.
+     * Creates the record: a value outside the narrowed enumeration is rejected, a missing required value is rejected and a
+     * missing list becomes an empty list.
      */
     public Organization {
-        if (partyType != null && partyType != PartyType.ORGANIZATION) {
+        if (partyType == null) {
+            partyType = PartyType.ORGANIZATION;
+        } else if (partyType != PartyType.ORGANIZATION) {
             throw new IllegalArgumentException(
-                    "partyType of a Organization must be organization, as OrganizationPartyType says");
+                    "partyType of an Organization must be organization, as OrganizationPartyType says");
         }
+        Objects.requireNonNull(id, "id");
         names = names == null ? List.of() : List.copyOf(names);
     }
 }

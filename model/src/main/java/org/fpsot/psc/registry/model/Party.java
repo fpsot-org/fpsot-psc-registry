@@ -5,9 +5,10 @@ package org.fpsot.psc.registry.model;
  * Mirrors the LinkML class {@code Party} of the party model, version 0.1.2.
  *
  * <p>
- * The class is abstract, so it maps to an interface.
+ * The class is abstract, so it maps to an interface. Its subclasses all sit in the same schema file, so the interface is
+ * sealed.
  */
-public interface Party extends Entity {
+public sealed interface Party extends Entity permits Person, Organization {
     /**
      * Returns the slot {@code partyType}, of LinkML enumeration {@code PartyType}, required.
      *

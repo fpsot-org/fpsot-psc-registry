@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code EntitlementClassDeclaration} of the registry model, version 0.2.0.
@@ -17,9 +18,12 @@ public record EntitlementClassDeclaration(String code, MultilingualText title, S
         List<String> timeStates, List<LifecycleTransition> transitions) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public EntitlementClassDeclaration {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(title, "title");
+        Objects.requireNonNull(numberScheme, "numberScheme");
         actStates = actStates == null ? List.of() : List.copyOf(actStates);
         timeStates = timeStates == null ? List.of() : List.copyOf(timeStates);
         transitions = transitions == null ? List.of() : List.copyOf(transitions);

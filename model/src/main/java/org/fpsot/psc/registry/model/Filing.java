@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code Filing} of the registry model, version 0.2.0.
@@ -53,9 +54,21 @@ public record Filing(String id, Instant createdAt, Instant updatedAt, Extensions
         MigrationSource migratedFrom, FilingChanges changes) implements Entity {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public Filing {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(registerCode, "registerCode");
+        Objects.requireNonNull(filingType, "filingType");
+        Objects.requireNonNull(category, "category");
+        Objects.requireNonNull(submittedAt, "submittedAt");
+        Objects.requireNonNull(effectiveAt, "effectiveAt");
+        Objects.requireNonNull(processingStatus, "processingStatus");
+        Objects.requireNonNull(paymentStatus, "paymentStatus");
+        Objects.requireNonNull(reviewStatus, "reviewStatus");
+        Objects.requireNonNull(actorId, "actorId");
+        Objects.requireNonNull(onBehalfOfPartyId, "onBehalfOfPartyId");
+        Objects.requireNonNull(authority, "authority");
         parties = parties == null ? List.of() : List.copyOf(parties);
         decisionIds = decisionIds == null ? List.of() : List.copyOf(decisionIds);
         evidence = evidence == null ? List.of() : List.copyOf(evidence);

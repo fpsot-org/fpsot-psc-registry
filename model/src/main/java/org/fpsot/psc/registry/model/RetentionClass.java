@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Period;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code RetentionClass} of the registry model, version 0.2.0.
@@ -19,9 +20,14 @@ public record RetentionClass(String code, RetentionTarget appliesTo, List<String
         String scheduleRule, String sourceId) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public RetentionClass {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(appliesTo, "appliesTo");
+        Objects.requireNonNull(trigger, "trigger");
+        Objects.requireNonNull(scheduleRule, "scheduleRule");
+        Objects.requireNonNull(sourceId, "sourceId");
         types = types == null ? List.of() : List.copyOf(types);
     }
 }

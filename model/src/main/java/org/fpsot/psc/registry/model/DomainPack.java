@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code DomainPack} of the registry model, version 0.2.0.
@@ -29,9 +30,13 @@ public record DomainPack(String code, String version, MultilingualText title, St
         List<String> partyRoles, List<String> evidenceTypes, List<String> linkTypes, List<FieldPolicy> fieldDefaults) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public DomainPack {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(version, "version");
+        Objects.requireNonNull(title, "title");
+        Objects.requireNonNull(schema, "schema");
         assetKinds = assetKinds == null ? List.of() : List.copyOf(assetKinds);
         identifierSchemes = identifierSchemes == null ? List.of() : List.copyOf(identifierSchemes);
         filingTypes = filingTypes == null ? List.of() : List.copyOf(filingTypes);

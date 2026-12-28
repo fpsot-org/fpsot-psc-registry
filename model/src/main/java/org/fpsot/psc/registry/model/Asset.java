@@ -7,7 +7,8 @@ import java.util.List;
  * Mirrors the LinkML class {@code Asset} of the registry model, version 0.2.0.
  *
  * <p>
- * The class is the parent of a class of a domain pack, so it maps to an interface.
+ * The class is the parent of a class of a domain pack, so it maps to an interface. It stays open on purpose: a domain pack adds
+ * asset kinds in another jar, and readers dispatch on {@code assetKind}.
  */
 public interface Asset extends Entity, HistoryRow {
     /**

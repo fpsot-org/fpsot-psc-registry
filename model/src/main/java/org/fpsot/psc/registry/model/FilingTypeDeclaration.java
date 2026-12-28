@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code FilingTypeDeclaration} of the registry model, version 0.2.0.
@@ -18,9 +19,12 @@ public record FilingTypeDeclaration(String code, FilingCategory category, Multil
         List<RowKind> mayEnd, List<String> transferCauses, boolean retroactive) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public FilingTypeDeclaration {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(category, "category");
+        Objects.requireNonNull(title, "title");
         mayOpen = mayOpen == null ? List.of() : List.copyOf(mayOpen);
         mayEnd = mayEnd == null ? List.of() : List.copyOf(mayEnd);
         transferCauses = transferCauses == null ? List.of() : List.copyOf(transferCauses);

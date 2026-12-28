@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.time.Period;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code Deadline} of the registry model, version 0.2.0.
@@ -15,4 +16,14 @@ import java.time.Period;
  */
 public record Deadline(String filingType, Period within, CountFrom countFrom, DateInterval validity, boolean lateFilingBarred,
         String sourceId) {
+
+    /**
+     * Creates the record: a missing required value is rejected.
+     */
+    public Deadline {
+        Objects.requireNonNull(filingType, "filingType");
+        Objects.requireNonNull(within, "within");
+        Objects.requireNonNull(validity, "validity");
+        Objects.requireNonNull(sourceId, "sourceId");
+    }
 }

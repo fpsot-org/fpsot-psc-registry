@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code Tombstone} of the registry model, version 0.2.0.
@@ -27,9 +28,17 @@ public record Tombstone(String filingId, String registerCode, long sequence, Str
         List<RowReference> ended, String destroyedByFiling, String corrects, List<RestatedReference> restated) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public Tombstone {
+        Objects.requireNonNull(filingId, "filingId");
+        Objects.requireNonNull(registerCode, "registerCode");
+        Objects.requireNonNull(filingType, "filingType");
+        Objects.requireNonNull(category, "category");
+        Objects.requireNonNull(effectiveAt, "effectiveAt");
+        Objects.requireNonNull(completedAt, "completedAt");
+        Objects.requireNonNull(commitment, "commitment");
+        Objects.requireNonNull(destroyedByFiling, "destroyedByFiling");
         opened = opened == null ? List.of() : List.copyOf(opened);
         ended = ended == null ? List.of() : List.copyOf(ended);
         restated = restated == null ? List.of() : List.copyOf(restated);

@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code LogShard} of the registry model, version 0.2.0.
@@ -13,9 +14,10 @@ import java.util.List;
 public record LogShard(String origin, List<String> leaves, List<Checkpoint> checkpoints) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public LogShard {
+        Objects.requireNonNull(origin, "origin");
         leaves = leaves == null ? List.of() : List.copyOf(leaves);
         checkpoints = checkpoints == null ? List.of() : List.copyOf(checkpoints);
     }

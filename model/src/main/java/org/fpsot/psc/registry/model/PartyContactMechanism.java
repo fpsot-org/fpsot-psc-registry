@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code PartyContactMechanism} of the party model, version 0.1.2.
@@ -20,9 +21,12 @@ public record PartyContactMechanism(String id, Instant createdAt, Instant update
         String contactMechanismId, DateInterval validity, List<String> purposes) implements Entity {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public PartyContactMechanism {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(partyId, "partyId");
+        Objects.requireNonNull(contactMechanismId, "contactMechanismId");
         purposes = purposes == null ? List.of() : List.copyOf(purposes);
     }
 }

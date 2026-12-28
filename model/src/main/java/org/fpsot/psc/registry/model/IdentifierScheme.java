@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code IdentifierScheme} of the registry model, version 0.2.0.
@@ -20,9 +21,14 @@ public record IdentifierScheme(String code, MultilingualText title, String issue
         String checkDigit, UniquenessScope uniquenessScope, List<NormalizationStep> normalization) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public IdentifierScheme {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(title, "title");
+        Objects.requireNonNull(issuer, "issuer");
+        Objects.requireNonNull(checkDigit, "checkDigit");
+        Objects.requireNonNull(uniquenessScope, "uniquenessScope");
         normalization = normalization == null ? List.of() : List.copyOf(normalization);
     }
 }

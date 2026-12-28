@@ -30,7 +30,7 @@ public record PartyContainer(List<Person> persons, List<Organization> organizati
         List<PartyClassification> partyClassifications) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing list becomes an empty list.
      */
     public PartyContainer {
         persons = persons == null ? List.of() : List.copyOf(persons);

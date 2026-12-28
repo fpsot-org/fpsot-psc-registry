@@ -6,13 +6,14 @@
 #     metamodel; warnings are reported but do not fail;
 #   - the copy of the data types model that party.yaml imports from its own folder is the same
 #     file as the one that registry.yaml imports;
+#   - the Java sources under src/main/java match a fresh run of generate.py --check;
 #   - each JSON fixture of the pleasure craft example passes linkml-validate against its class,
 #     as the registry specification's examples/test-examples.sh pairs them: filings/*.json are
 #     Filing, chain, log, snapshots and views are RegistryContainer, parties is PartyContainer.
 # salts.json and events/*.json are not LinkML data: the salts stand apart from the model and the
 # events follow JSON Schemas of the specification, so this script does not validate them.
 #
-# Environment: LINKML_BIN, the folder that holds linkml-lint and linkml-validate
+# Environment: PYTHON, with PyYAML (default python3); LINKML_BIN, the folder that holds linkml-lint and linkml-validate
 # (default $HOME/.local/share/linkml-venv/bin).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -38,6 +39,12 @@ done
 
 if ! cmp -s "$here/model/imports/data-types.yaml" "$here/model/imports/imports/data-types.yaml"; then
   echo "FAIL: model/imports/imports/data-types.yaml differs from model/imports/data-types.yaml"; fail=1
+fi
+
+if out=$("${PYTHON:-python3}" -I "$here/generate.py" --check 2>&1); then
+  echo "ok: the Java sources match generate.py"
+else
+  echo "FAIL: generate.py --check:"; echo "$out" | head -10; fail=1
 fi
 
 validate() { # class file

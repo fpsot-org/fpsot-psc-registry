@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code Examples} of the data types model, version 0.2.0.
@@ -38,9 +39,10 @@ public record Examples(String id, Instant createdAt, LocalDate birthDate, ZonedL
         VisibilityClass visibility, List<ProfileSource> sources, LegalSource legalBasis, Object value) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public Examples {
+        Objects.requireNonNull(id, "id");
         sources = sources == null ? List.of() : List.copyOf(sources);
     }
 }

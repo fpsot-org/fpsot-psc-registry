@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code PartyIdentification} of the party model, version 0.1.2.
@@ -18,4 +19,14 @@ import java.time.Instant;
  */
 public record PartyIdentification(String id, Instant createdAt, Instant updatedAt, Extensions extensions, String partyId,
         DateInterval validity, String identificationScheme, String value, String issuerId) implements Entity {
+
+    /**
+     * Creates the record: a missing required value is rejected.
+     */
+    public PartyIdentification {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(partyId, "partyId");
+        Objects.requireNonNull(identificationScheme, "identificationScheme");
+        Objects.requireNonNull(value, "value");
+    }
 }

@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code OwnerGroup} of the registry model, version 0.2.0.
@@ -25,9 +26,13 @@ public record OwnerGroup(String id, Instant createdAt, Instant updatedAt, Extens
         List<OwnerGroupMember> members) implements Entity, HistoryRow {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public OwnerGroup {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(assetId, "assetId");
+        Objects.requireNonNull(tenancy, "tenancy");
+        Objects.requireNonNull(interest, "interest");
         members = members == null ? List.of() : List.copyOf(members);
     }
 }

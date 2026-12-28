@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code TelephoneNumber} of the party model, version 0.1.2.
@@ -19,12 +20,16 @@ public record TelephoneNumber(String id, Instant createdAt, Instant updatedAt, E
         ContactMechanismType contactMechanismType, String number, String extensionNumber) implements ContactMechanism {
 
     /**
-     * Creates the record; a value outside the narrowed enumeration is rejected.
+     * Creates the record: a value outside the narrowed enumeration is rejected and a missing required value is rejected.
      */
     public TelephoneNumber {
-        if (contactMechanismType != null && contactMechanismType != ContactMechanismType.TELEPHONE_NUMBER) {
+        if (contactMechanismType == null) {
+            contactMechanismType = ContactMechanismType.TELEPHONE_NUMBER;
+        } else if (contactMechanismType != ContactMechanismType.TELEPHONE_NUMBER) {
             throw new IllegalArgumentException(
                     "contactMechanismType of a TelephoneNumber must be telephone-number, as TelephoneNumberMechanismType says");
         }
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(number, "number");
     }
 }

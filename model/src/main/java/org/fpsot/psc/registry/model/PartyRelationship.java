@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code PartyRelationship} of the party model, version 0.1.2.
@@ -20,4 +21,16 @@ import java.time.Instant;
 public record PartyRelationship(String id, Instant createdAt, Instant updatedAt, Extensions extensions, String partyId,
         DateInterval validity, String role, String relatedPartyId, String relatedRole,
         String relationshipType) implements Entity {
+
+    /**
+     * Creates the record: a missing required value is rejected.
+     */
+    public PartyRelationship {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(partyId, "partyId");
+        Objects.requireNonNull(role, "role");
+        Objects.requireNonNull(relatedPartyId, "relatedPartyId");
+        Objects.requireNonNull(relatedRole, "relatedRole");
+        Objects.requireNonNull(relationshipType, "relationshipType");
+    }
 }

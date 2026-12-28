@@ -4,6 +4,7 @@ package org.fpsot.psc.registry.model;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code Person} of the party model, version 0.1.2.
@@ -20,12 +21,16 @@ public record Person(String id, Instant createdAt, Instant updatedAt, Extensions
         List<PersonName> names, LocalDate birthDate) implements Party {
 
     /**
-     * Creates the record; a missing list becomes an empty list, and a value outside the narrowed enumeration is rejected.
+     * Creates the record: a value outside the narrowed enumeration is rejected, a missing required value is rejected and a
+     * missing list becomes an empty list.
      */
     public Person {
-        if (partyType != null && partyType != PartyType.PERSON) {
+        if (partyType == null) {
+            partyType = PartyType.PERSON;
+        } else if (partyType != PartyType.PERSON) {
             throw new IllegalArgumentException("partyType of a Person must be person, as PersonPartyType says");
         }
+        Objects.requireNonNull(id, "id");
         names = names == null ? List.of() : List.copyOf(names);
     }
 }

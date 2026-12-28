@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code StateSnapshot} of the registry model, version 0.2.0.
@@ -22,9 +23,12 @@ public record StateSnapshot(String registerCode, Instant validAt, Instant record
         List<DestroyedRow> destroyedRows) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public StateSnapshot {
+        Objects.requireNonNull(registerCode, "registerCode");
+        Objects.requireNonNull(validAt, "validAt");
+        Objects.requireNonNull(recordedAt, "recordedAt");
         assets = assets == null ? List.of() : List.copyOf(assets);
         ownerGroups = ownerGroups == null ? List.of() : List.copyOf(ownerGroups);
         entitlements = entitlements == null ? List.of() : List.copyOf(entitlements);

@@ -15,7 +15,7 @@ public record RowSet(List<Asset> assets, List<OwnerGroup> ownerGroups, List<Enti
         List<Encumbrance> encumbrances) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing list becomes an empty list.
      */
     public RowSet {
         assets = assets == null ? List.of() : List.copyOf(assets);

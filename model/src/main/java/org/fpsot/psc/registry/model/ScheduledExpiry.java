@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.time.LocalDate;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code ScheduledExpiry} of the registry model, version 0.2.0.
@@ -12,4 +13,14 @@ import java.time.LocalDate;
  * @param sourceId the slot {@code sourceId}, of LinkML type {@code CodeValue}, required
  */
 public record ScheduledExpiry(String entitlementClass, DateInterval issuedWithin, LocalDate endsOn, String sourceId) {
+
+    /**
+     * Creates the record: a missing required value is rejected.
+     */
+    public ScheduledExpiry {
+        Objects.requireNonNull(entitlementClass, "entitlementClass");
+        Objects.requireNonNull(issuedWithin, "issuedWithin");
+        Objects.requireNonNull(endsOn, "endsOn");
+        Objects.requireNonNull(sourceId, "sourceId");
+    }
 }

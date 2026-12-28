@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code RegisterDeclaration} of the registry model, version 0.2.0.
@@ -36,9 +37,16 @@ public record RegisterDeclaration(String code, MultilingualText title, PackRefer
         List<Deadline> deadlines, List<ScheduledExpiry> scheduledExpiries) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public RegisterDeclaration {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(title, "title");
+        Objects.requireNonNull(pack, "pack");
+        Objects.requireNonNull(legalEffect, "legalEffect");
+        Objects.requireNonNull(publicityRegime, "publicityRegime");
+        Objects.requireNonNull(sealProfile, "sealProfile");
+        Objects.requireNonNull(timeZone, "timeZone");
         legalInstruments = legalInstruments == null ? List.of() : List.copyOf(legalInstruments);
         legalEffectSources = legalEffectSources == null ? List.of() : List.copyOf(legalEffectSources);
         publicitySources = publicitySources == null ? List.of() : List.copyOf(publicitySources);

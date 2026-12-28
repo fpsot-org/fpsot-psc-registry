@@ -4,6 +4,7 @@ package org.fpsot.psc.registry.model;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code MultilingualText} of the data types model, version 0.2.0.
@@ -15,9 +16,11 @@ import java.util.Map;
 public record MultilingualText(String en, String fr, Map<String, String> extra) {
 
     /**
-     * Creates the record; missing extra members become an empty map.
+     * Creates the record: a missing required value is rejected and missing extra members become an empty map.
      */
     public MultilingualText {
+        Objects.requireNonNull(en, "en");
+        Objects.requireNonNull(fr, "fr");
         extra = extra == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(extra));
     }
 }

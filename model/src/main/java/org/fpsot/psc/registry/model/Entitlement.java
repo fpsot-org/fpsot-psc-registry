@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code Entitlement} of the registry model, version 0.2.0.
@@ -30,9 +31,14 @@ public record Entitlement(String id, Instant createdAt, Instant updatedAt, Exten
         List<Condition> conditions) implements Entity, HistoryRow {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public Entitlement {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(entitlementClass, "entitlementClass");
+        Objects.requireNonNull(number, "number");
+        Objects.requireNonNull(validity, "validity");
+        Objects.requireNonNull(lifecycleState, "lifecycleState");
         parties = parties == null ? List.of() : List.copyOf(parties);
         assetIds = assetIds == null ? List.of() : List.copyOf(assetIds);
         conditions = conditions == null ? List.of() : List.copyOf(conditions);

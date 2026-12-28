@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.model;
 
+import java.util.Objects;
+
 /**
  * Mirrors the LinkML class {@code FieldPolicy} of the registry model, version 0.2.0.
  *
@@ -14,4 +16,13 @@ package org.fpsot.psc.registry.model;
  */
 public record FieldPolicy(String path, VisibilityClass visibility, boolean opposable, FieldCondition when,
         VisibilityClass otherwise, OmissionReason omissionReason, String sourceId) {
+
+    /**
+     * Creates the record: a missing required value is rejected.
+     */
+    public FieldPolicy {
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(visibility, "visibility");
+        Objects.requireNonNull(omissionReason, "omissionReason");
+    }
 }

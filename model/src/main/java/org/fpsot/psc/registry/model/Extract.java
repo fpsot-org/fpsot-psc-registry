@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code Extract} of the registry model, version 0.2.0.
@@ -30,9 +31,16 @@ public record Extract(String id, Instant createdAt, Instant updatedAt, Extension
         Instant issuedAt) implements Entity {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public Extract {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(registerCode, "registerCode");
+        Objects.requireNonNull(extractType, "extractType");
+        Objects.requireNonNull(view, "view");
+        Objects.requireNonNull(validAt, "validAt");
+        Objects.requireNonNull(recordedAt, "recordedAt");
+        Objects.requireNonNull(issuedAt, "issuedAt");
         subjects = subjects == null ? List.of() : List.copyOf(subjects);
         fields = fields == null ? List.of() : List.copyOf(fields);
         omissions = omissions == null ? List.of() : List.copyOf(omissions);

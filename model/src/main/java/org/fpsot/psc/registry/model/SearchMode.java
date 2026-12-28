@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.model;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code SearchMode} of the registry model, version 0.2.0.
@@ -18,9 +19,11 @@ public record SearchMode(String code, List<String> keys, MatchingRule matching, 
         DateInterval validity, String sourceId) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing required value is rejected and a missing list becomes an empty list.
      */
     public SearchMode {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(matching, "matching");
         keys = keys == null ? List.of() : List.copyOf(keys);
         openTo = openTo == null ? List.of() : List.copyOf(openTo);
     }

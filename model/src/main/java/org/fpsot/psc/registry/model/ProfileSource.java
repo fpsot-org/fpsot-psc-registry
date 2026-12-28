@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.model;
 
+import java.util.Objects;
+
 /**
  * Mirrors the LinkML class {@code ProfileSource} of the data types model, version 0.2.0.
  *
@@ -14,4 +16,13 @@ package org.fpsot.psc.registry.model;
  */
 public record ProfileSource(String id, String title, String url, String version, String date, String archive,
         Verification verification) {
+
+    /**
+     * Creates the record: a missing required value is rejected.
+     */
+    public ProfileSource {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(title, "title");
+        Objects.requireNonNull(verification, "verification");
+    }
 }

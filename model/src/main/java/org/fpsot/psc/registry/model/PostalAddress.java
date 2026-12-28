@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.model;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Mirrors the LinkML class {@code PostalAddress} of the party model, version 0.1.2.
@@ -29,13 +30,18 @@ public record PostalAddress(String id, Instant createdAt, Instant updatedAt, Ext
         String country) implements ContactMechanism {
 
     /**
-     * Creates the record; a missing list becomes an empty list, and a value outside the narrowed enumeration is rejected.
+     * Creates the record: a value outside the narrowed enumeration is rejected, a missing required value is rejected and a
+     * missing list becomes an empty list.
      */
     public PostalAddress {
-        if (contactMechanismType != null && contactMechanismType != ContactMechanismType.POSTAL_ADDRESS) {
+        if (contactMechanismType == null) {
+            contactMechanismType = ContactMechanismType.POSTAL_ADDRESS;
+        } else if (contactMechanismType != ContactMechanismType.POSTAL_ADDRESS) {
             throw new IllegalArgumentException(
                     "contactMechanismType of a PostalAddress must be postal-address, as PostalAddressMechanismType says");
         }
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(country, "country");
         addressLines = addressLines == null ? List.of() : List.copyOf(addressLines);
     }
 }

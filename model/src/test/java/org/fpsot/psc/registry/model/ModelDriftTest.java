@@ -1,19 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.model;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
-import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.Period;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -40,6 +48,11 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
  * inherited through {@code is_a} and {@code mixins}. A class with {@code extra_slots} adds one component,
  * {@code extra}, for the other members. The class {@code Any} maps to {@link Object}. Each enumeration
  * maps to a Java enum whose {@code code()} gives the permissible value.
+ *
+ * <p>
+ * The records enforce what the model requires: a required slot that is not a list rejects null, a
+ * {@code slot_usage} that narrows an enumeration rejects the other constants, and an abstract class whose
+ * subclasses all sit in its own schema file maps to a sealed interface.
  */
 class ModelDriftTest {
 
@@ -52,6 +65,7 @@ class ModelDriftTest {
     private static final Map<String, Map<String, Object>> SLOTS = new LinkedHashMap<>();
     private static final Map<String, Map<String, Object>> ENUMS = new LinkedHashMap<>();
     private static final Map<String, Map<String, Object>> TYPES = new LinkedHashMap<>();
+    private static final Map<String, String> FILE_OF = new LinkedHashMap<>();
 
     static {
         Path dir = Path.of(System.getProperty("basedir", "."), "model");
@@ -60,6 +74,7 @@ class ModelDriftTest {
             try (InputStream in = Files.newInputStream(dir.resolve(file))) {
                 Map<String, Object> schema = map(yaml.load(in));
                 putAll(CLASSES, schema.get("classes"));
+                map(schema.get("classes")).keySet().forEach(c -> FILE_OF.put(c, file));
                 putAll(SLOTS, schema.get("slots"));
                 putAll(ENUMS, schema.get("enums"));
                 putAll(TYPES, schema.get("types"));
@@ -82,10 +97,29 @@ class ModelDriftTest {
                 .map(name -> DynamicTest.dynamicTest("enum " + name, () -> checkEnum(name)));
     }
 
+    @TestFactory
+    Stream<DynamicTest> requiredComponentsRejectNull() {
+        return CLASSES.keySet().stream()
+                .filter(name -> !name.equals("Any") && !isInterface(name))
+                .map(name -> DynamicTest.dynamicTest("record " + name, () -> checkRequired(name)));
+    }
+
+    @TestFactory
+    Stream<DynamicTest> narrowedEnumsRejectOtherConstants() {
+        List<DynamicTest> tests = new ArrayList<>();
+        for (String name : CLASSES.keySet()) {
+            if (!name.equals("Any") && !isInterface(name)) {
+                narrowed(name).forEach((slot, range) -> tests.add(DynamicTest.dynamicTest(name + "." + slot + " in " + range,
+                        () -> checkNarrowing(name, slot, range))));
+            }
+        }
+        assertFalse(tests.isEmpty(), "the model narrows no enumeration, so this test has nothing to check");
+        return tests.stream();
+    }
+
     @Test
-    void everyJavaTypeHasItsLinkmlElement() throws URISyntaxException, IOException {
-        Path classes = Path.of(ModelDriftTest.class.getProtectionDomain().getCodeSource().getLocation().toURI())
-                .getParent().resolve("classes").resolve(PACKAGE.replace('.', '/'));
+    void everyJavaTypeHasItsLinkmlElement() throws IOException {
+        Path classes = Path.of(System.getProperty("basedir", "."), "target", "classes", PACKAGE.replace('.', '/'));
         Set<String> unknown = new TreeSet<>();
         try (Stream<Path> files = Files.list(classes)) {
             files.map(p -> p.getFileName().toString())
@@ -127,6 +161,123 @@ class ModelDriftTest {
         for (String parent : parents(name)) {
             assertTrue(Class.forName(PACKAGE + "." + parent).isAssignableFrom(type), name + " must extend " + parent);
         }
+        List<String> children = subclasses(name);
+        boolean sealed = Boolean.TRUE.equals(CLASSES.get(name).get("abstract")) && !children.isEmpty()
+                && children.stream().allMatch(c -> FILE_OF.get(c).equals(FILE_OF.get(name)));
+        assertEquals(sealed, type.isSealed(), name + " is sealed only when it is abstract and its subclasses share its file");
+        if (sealed) {
+            assertEquals(new TreeSet<>(children),
+                    new TreeSet<>(Arrays.stream(type.getPermittedSubclasses()).map(Class::getSimpleName).toList()),
+                    "permitted subclasses of " + name);
+        }
+    }
+
+    private static void checkRequired(String name) throws ReflectiveOperationException {
+        Class<?> type = Class.forName(PACKAGE + "." + name);
+        Map<String, Map<String, Object>> slots = slots(name);
+        Map<String, String> narrowed = narrowed(name);
+        construct(type, Map.of());
+        for (RecordComponent c : type.getRecordComponents()) {
+            if (c.getType().isPrimitive()) {
+                continue;
+            }
+            Map<String, Object> def = slots.getOrDefault(c.getName(), Map.of());
+            boolean required = (Boolean.TRUE.equals(def.get("required")) || Boolean.TRUE.equals(def.get("identifier")))
+                    && !Boolean.TRUE.equals(def.get("multivalued"));
+            Map<String, Object> nulled = new LinkedHashMap<>();
+            nulled.put(c.getName(), null);
+            String where = name + "." + c.getName();
+            if (narrowed.containsKey(c.getName()) && permitted(narrowed.get(c.getName())).size() == 1) {
+                Object made = construct(type, nulled);
+                assertEquals(permitted(narrowed.get(c.getName())).get(0),
+                        ((Enum<?>) c.getAccessor().invoke(made)).name(), where + " defaults to its single value");
+            } else if (required) {
+                assertThrows(NullPointerException.class, () -> construct(type, nulled), where + " is required");
+            } else {
+                assertDoesNotThrow(() -> construct(type, nulled), where + " is optional");
+            }
+        }
+    }
+
+    private static void checkNarrowing(String name, String slot, String range) throws ReflectiveOperationException {
+        Class<?> type = Class.forName(PACKAGE + "." + name);
+        RecordComponent component = Arrays.stream(type.getRecordComponents())
+                .filter(c -> c.getName().equals(slot)).findFirst().orElseThrow();
+        List<String> allowed = permitted(range);
+        for (Object constant : component.getType().getEnumConstants()) {
+            Map<String, Object> value = Map.of(slot, constant);
+            if (allowed.contains(((Enum<?>) constant).name())) {
+                assertDoesNotThrow(() -> construct(type, value), name + "." + slot + " accepts " + constant);
+            } else {
+                assertThrows(IllegalArgumentException.class, () -> construct(type, value),
+                        name + "." + slot + " rejects " + constant);
+            }
+        }
+    }
+
+    /** The constant names of an enumeration, from its permissible values. */
+    private static List<String> permitted(String range) {
+        return map(ENUMS.get(range).get("permissible_values")).keySet().stream()
+                .map(v -> v.toUpperCase(Locale.ROOT).replace('-', '_')).toList();
+    }
+
+    /** Builds a record with sample values, except the given ones; unwraps the exception of the constructor. */
+    private static Object construct(Class<?> type, Map<String, Object> given) throws ReflectiveOperationException {
+        RecordComponent[] components = type.getRecordComponents();
+        Map<String, String> narrowed = narrowed(type.getSimpleName());
+        Object[] args = new Object[components.length];
+        for (int i = 0; i < components.length; i++) {
+            RecordComponent c = components[i];
+            if (given.containsKey(c.getName())) {
+                args[i] = given.get(c.getName());
+            } else if (narrowed.containsKey(c.getName())) {
+                args[i] = constant(c.getType(), permitted(narrowed.get(c.getName())).get(0));
+            } else {
+                args[i] = sample(c.getType());
+            }
+        }
+        Constructor<?> canonical = type.getDeclaredConstructor(
+                Arrays.stream(components).map(RecordComponent::getType).toArray(Class<?>[]::new));
+        try {
+            return canonical.newInstance(args);
+        } catch (InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            }
+            throw e;
+        }
+    }
+
+    private static Object constant(Class<?> type, String name) {
+        return Arrays.stream(type.getEnumConstants()).filter(e -> ((Enum<?>) e).name().equals(name)).findFirst()
+                .orElseThrow();
+    }
+
+    private static Object sample(Class<?> type) throws ReflectiveOperationException {
+        if (type == String.class || type == Object.class) {
+            return "EX";
+        } else if (type == long.class || type == Long.class) {
+            return 1L;
+        } else if (type == boolean.class || type == Boolean.class) {
+            return true;
+        } else if (type == double.class || type == Double.class) {
+            return 1.0;
+        } else if (type == Instant.class) {
+            return Instant.EPOCH;
+        } else if (type == LocalDate.class) {
+            return LocalDate.EPOCH;
+        } else if (type == Period.class) {
+            return Period.ZERO;
+        } else if (type == List.class) {
+            return List.of();
+        } else if (type == Map.class) {
+            return Map.of();
+        } else if (type.isEnum()) {
+            return type.getEnumConstants()[0];
+        } else if (type.isRecord()) {
+            return construct(type, Map.of());
+        }
+        return fail("no sample value for " + type);
     }
 
     private static void checkEnum(String name) throws ReflectiveOperationException {
@@ -189,6 +340,29 @@ class ModelDriftTest {
             });
         }
         return merged;
+    }
+
+    /** The slots whose enumeration a slot_usage narrows, with the narrowed enumeration. */
+    private static Map<String, String> narrowed(String name) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (!CLASSES.containsKey(name)) {
+            return out;
+        }
+        List<String> chain = ancestors(name);
+        for (int i = chain.size() - 1; i >= 0; i--) {
+            map(CLASSES.get(chain.get(i)).get("slot_usage")).forEach((slot, usage) -> {
+                Object range = map(usage).get("range");
+                if (range != null && ENUMS.containsKey(String.valueOf(range))) {
+                    out.put(slot, String.valueOf(range));
+                }
+            });
+        }
+        return out;
+    }
+
+    private static List<String> subclasses(String name) {
+        return CLASSES.entrySet().stream().filter(e -> name.equals(e.getValue().get("is_a"))).map(Map.Entry::getKey)
+                .toList();
     }
 
     private static boolean isInterface(String name) {

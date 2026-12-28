@@ -18,7 +18,7 @@ public record RegistryContainer(List<Filing> filings, List<ChainEntry> chainEntr
         List<StateSnapshot> snapshots, List<Extract> extracts, List<LogShard> logShards, List<SearchRecord> searchRecords) {
 
     /**
-     * Creates the record; a missing list becomes an empty list.
+     * Creates the record: a missing list becomes an empty list.
      */
     public RegistryContainer {
         filings = filings == null ? List.of() : List.copyOf(filings);
