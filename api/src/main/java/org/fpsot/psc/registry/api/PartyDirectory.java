@@ -6,11 +6,14 @@ import java.util.Optional;
 import org.fpsot.psc.registry.model.PartyType;
 
 /**
- * The port to the directory of parties, which keeps the persons and organizations that a register names (REG-061).
+ * The provider type of the directory of parties, which keeps the persons and organizations that a register names (REG-061).
  *
  * <p>
  * A register keeps no record of persons or organizations of its own; it asks this port by party id. Both operations
  * only read.
+ *
+ * <p>
+ * A provider type; its implementation joins the transaction of the port operation that calls it.
  */
 public interface PartyDirectory {
 

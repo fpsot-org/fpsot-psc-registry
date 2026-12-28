@@ -9,7 +9,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
 
 import org.fpsot.psc.registry.api.Clock;
 import org.fpsot.psc.registry.api.Seal;
@@ -30,8 +29,8 @@ import io.smallrye.common.annotation.Identifier;
  * unsigned checkpoints. It claims no profile of the log specification.
  *
  * <p>
- * Each operation runs in its own transaction (CAP-500), as an external log would: a leaf stays when the completion
- * that asked for it rolls back. The service seals as the last step that can fail before its own writes.
+ * A provider type (CAP-207): it joins the transaction of the port operation that calls it, so the leaf commits or rolls
+ * back with the chain entry of its filing, and no leaf is ever left without one.
  */
 @ApplicationScoped
 @Typed(StandInSealAndLog.class)
@@ -54,7 +53,7 @@ public class StandInSealAndLog implements SealAndLog {
     }
 
     @Override
-    @Transactional(TxType.REQUIRES_NEW)
+    @Transactional
     public Seal seal(String filingId, byte[] canonical) {
         Filing filing = filings.find(filingId)
                 .orElseThrow(() -> new IllegalArgumentException("no filing " + filingId + " to seal"));
@@ -67,7 +66,7 @@ public class StandInSealAndLog implements SealAndLog {
     }
 
     @Override
-    @Transactional(TxType.REQUIRES_NEW)
+    @Transactional
     public Checkpoint checkpoint(String shard) {
         List<String> leaves = chain.leaves(shard);
         HexFormat hex = HexFormat.of();

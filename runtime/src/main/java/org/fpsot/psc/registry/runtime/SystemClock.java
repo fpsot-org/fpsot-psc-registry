@@ -5,8 +5,6 @@ import java.time.Instant;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
-import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
 
 import org.fpsot.psc.registry.api.Clock;
 
@@ -20,7 +18,6 @@ public class SystemClock implements Clock {
     }
 
     @Override
-    @Transactional(TxType.REQUIRES_NEW)
     public Instant now() {
         return Instant.now();
     }

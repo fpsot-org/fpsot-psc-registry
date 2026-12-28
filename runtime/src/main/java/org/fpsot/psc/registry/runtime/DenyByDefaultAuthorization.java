@@ -7,8 +7,6 @@ import java.util.Set;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
 
 import org.fpsot.psc.registry.api.Actor;
 import org.fpsot.psc.registry.api.AuthorizationEngine;
@@ -37,7 +35,6 @@ public class DenyByDefaultAuthorization implements AuthorizationEngine {
     }
 
     @Override
-    @Transactional(TxType.REQUIRES_NEW)
     public boolean allow(Actor actor, String action, Resource resource) {
         return actor != null && (allowed.contains(actor.id()) || actor.roles().contains(REGISTRAR));
     }

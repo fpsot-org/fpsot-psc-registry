@@ -44,9 +44,10 @@ final class ServiceFixture {
     LocalFilingService service() {
         InMemoryPartyDirectory parties = InMemoryPartyDirectory.load(resource("fixtures/pleasure-craft/parties.json"));
         StandInSealAndLog seals = new StandInSealAndLog(stores, stores, catalog, clock);
+        OutboxEventPublisher publisher = new OutboxEventPublisher(stores, catalog, clock);
         return new LocalFilingService(catalog, stores, stores, stores, stores, parties, request -> decisions.decide(request),
-                seals, (actor, action, resource) -> authorization.allow(actor, action, resource), clock, fired::add,
-                new RegistryMetrics(meters));
+                seals, (actor, action, resource) -> authorization.allow(actor, action, resource), publisher, clock,
+                fired::add, new RegistryMetrics(meters));
     }
 
     /** A license issue for Alex, with an asset, an owner group and a license whose validity the register sets. */

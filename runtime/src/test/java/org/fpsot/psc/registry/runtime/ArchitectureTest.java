@@ -18,6 +18,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 
 import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
+import org.fpsot.psc.registry.api.FilingService;
 import org.junit.jupiter.api.Test;
 
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -38,19 +39,27 @@ class ArchitectureTest {
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("org.fpsot.psc.registry.runtime");
 
-    private static final DescribedPredicate<JavaClass> IMPLEMENTS_A_PORT = new DescribedPredicate<>(
-            "implement a port of org.fpsot.psc.registry.api") {
+    private static final DescribedPredicate<JavaClass> IMPLEMENTS_THE_PORT = new DescribedPredicate<>(
+            "implement the port FilingService") {
         @Override
         public boolean test(JavaClass c) {
-            return !c.isInterface() && c.getAllRawInterfaces().stream()
+            return !c.isInterface() && c.isAssignableTo(FilingService.class);
+        }
+    };
+
+    private static final DescribedPredicate<JavaClass> IMPLEMENTS_A_PROVIDER_TYPE = new DescribedPredicate<>(
+            "implement a provider type of org.fpsot.psc.registry.api") {
+        @Override
+        public boolean test(JavaClass c) {
+            return !c.isInterface() && !c.isAssignableTo(FilingService.class) && c.getAllRawInterfaces().stream()
                     .anyMatch(i -> i.getPackageName().equals("org.fpsot.psc.registry.api"));
         }
     };
 
-    /** CAP-500: every public method of a port implementation opens its own transaction. */
+    /** CAP-500: every public method of the port implementation opens its own transaction. */
     @Test
-    void everyPublicMethodOfAPortImplementationRequiresANewTransaction() {
-        classes().that(IMPLEMENTS_A_PORT).should(new ArchCondition<JavaClass>(
+    void everyPublicMethodOfThePortImplementationRequiresANewTransaction() {
+        classes().that(IMPLEMENTS_THE_PORT).should(new ArchCondition<JavaClass>(
                 "carry @Transactional(REQUIRES_NEW) on every public method") {
             @Override
             public void check(JavaClass c, ConditionEvents events) {
@@ -71,18 +80,24 @@ class ArchitectureTest {
         }).check(RUNTIME);
     }
 
-    /** CAP-500 also forbids the other transaction types on a port implementation. */
+    /** CAP-207: a provider type joins the transaction of the port operation that calls it. */
     @Test
-    void noPortImplementationJoinsTheTransactionOfItsCaller() {
-        methods().that().areDeclaredInClassesThat(IMPLEMENTS_A_PORT).and()
-                .areAnnotatedWith(Transactional.class).should(new ArchCondition<JavaMethod>("use REQUIRES_NEW") {
-                    @Override
-                    public void check(JavaMethod m, ConditionEvents events) {
-                        if (m.getAnnotationOfType(Transactional.class).value() != Transactional.TxType.REQUIRES_NEW) {
-                            events.add(SimpleConditionEvent.violated(m, m.getFullName() + " joins its caller"));
-                        }
-                    }
-                }).check(RUNTIME);
+    void noProviderTypeDefaultOpensItsOwnTransaction() {
+        classes().that(IMPLEMENTS_A_PROVIDER_TYPE).should(new ArchCondition<JavaClass>(
+                "declare no @Transactional(REQUIRES_NEW)") {
+            @Override
+            public void check(JavaClass c, ConditionEvents events) {
+                c.tryGetAnnotationOfType(Transactional.class).filter(t -> t.value() == Transactional.TxType.REQUIRES_NEW)
+                        .ifPresent(t -> events.add(SimpleConditionEvent.violated(c, c.getName() + " opens its own")));
+                for (JavaMethod m : c.getMethods()) {
+                    m.tryGetAnnotationOfType(Transactional.class)
+                            .filter(t -> t.value() == Transactional.TxType.REQUIRES_NEW)
+                            .ifPresent(t -> events.add(SimpleConditionEvent.violated(m,
+                                    m.getFullName() + " opens its own transaction")));
+                }
+            }
+        }).check(RUNTIME);
+        assertTrue(RUNTIME.get(StandInSealAndLog.class) != null);
     }
 
     /** COD-204: constructor injection only. */

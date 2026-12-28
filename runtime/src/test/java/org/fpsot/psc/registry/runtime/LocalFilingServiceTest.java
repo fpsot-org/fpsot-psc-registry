@@ -158,6 +158,29 @@ class LocalFilingServiceTest {
     }
 
     @Test
+    void aRejectionTakesTheNextSequenceAndTheNextFilingChainsOnIt() {
+        Filing first = ((SubmitResult.Accepted) service.submit(ServiceFixture.licenseIssue(),
+                new IdempotencyKey("k-1"))).stored();
+        Filing rejected = assertInstanceOf(CompletionResult.Rejected.class, service.complete(new FilingId(first.id()),
+                new IdempotencyKey("c-1"), new CompletionRequest(ProcessingStatus.REJECTED, ServiceFixture.REGISTRAR,
+                        "the bill of sale is missing")))
+                .filing();
+        Filing second = ((SubmitResult.Accepted) service.submit(ServiceFixture.licenseIssue(),
+                new IdempotencyKey("k-2"))).stored();
+
+        Filing done = assertInstanceOf(CompletionResult.Completed.class, service.complete(new FilingId(second.id()),
+                new IdempotencyKey("c-2"), new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR,
+                        null)))
+                .filing();
+
+        assertEquals(1L, rejected.sequence());
+        assertEquals(2L, done.sequence());
+        assertEquals(fx.stores.chain.get(0).commitment(), done.previousCommitment());
+        assertEquals(List.of(FilingRecordedEvent.TYPE, FilingRecordedEvent.TYPE, StateChangedEvent.TYPE),
+                fx.stores.outbox.stream().map(o -> o.type()).toList());
+    }
+
+    @Test
     void aCompletionByAnActorWithoutTheRightIsRefused() {
         Filing received = ((SubmitResult.Accepted) service.submit(ServiceFixture.licenseIssue(),
                 new IdempotencyKey("k-1"))).stored();
@@ -188,8 +211,11 @@ class LocalFilingServiceTest {
 
         Filing withdrawn = assertInstanceOf(WithdrawResult.Withdrawn.class, r).filing();
         assertEquals(ProcessingStatus.WITHDRAWN, withdrawn.processingStatus());
-        assertTrue(fx.stores.chain.isEmpty());
-        assertTrue(fx.stores.outbox.isEmpty());
+        assertEquals(1L, withdrawn.sequence());
+        assertEquals(ServiceFixture.SUBMITTED, withdrawn.completedAt());
+        assertEquals(1, fx.stores.chain.size(), "the final status has a chain entry");
+        assertTrue(fx.stores.versions.isEmpty(), "no row");
+        assertEquals(List.of(FilingRecordedEvent.TYPE), fx.stores.outbox.stream().map(o -> o.type()).toList());
         assertEquals(RefusalReason.FINAL_STATUS, assertInstanceOf(CompletionResult.Refused.class,
                 service.complete(new FilingId(received.id()), new IdempotencyKey("c-1"),
                         new CompletionRequest(ProcessingStatus.COMPLETED, ServiceFixture.REGISTRAR, null)))

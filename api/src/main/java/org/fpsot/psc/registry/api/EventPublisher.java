@@ -4,10 +4,13 @@ package org.fpsot.psc.registry.api;
 import org.fpsot.psc.registry.event.RegistryEvent;
 
 /**
- * The port that publishes the business events of a register (REG-102).
+ * The provider type that publishes the business events of a register (REG-102).
  *
  * <p>
  * The local default writes each event to the outbox of the register, in the transaction of the completion.
+ *
+ * <p>
+ * A provider type; its implementation joins the transaction of the port operation that calls it.
  */
 public interface EventPublisher {
 

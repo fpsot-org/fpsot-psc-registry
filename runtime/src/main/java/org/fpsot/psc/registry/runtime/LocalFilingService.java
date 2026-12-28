@@ -35,6 +35,7 @@ import org.fpsot.psc.registry.api.CompletionResult;
 import org.fpsot.psc.registry.api.DecisionRequest;
 import org.fpsot.psc.registry.api.DecisionResult;
 import org.fpsot.psc.registry.api.DecisionService;
+import org.fpsot.psc.registry.api.EventPublisher;
 import org.fpsot.psc.registry.api.ExtractRequest;
 import org.fpsot.psc.registry.api.FilingId;
 import org.fpsot.psc.registry.api.FilingRequest;
@@ -107,10 +108,14 @@ import io.smallrye.common.annotation.Identifier;
  * The in-process implementation of the filing service, present in embedded mode only (CAP-206, CAP-501).
  *
  * <p>
- * Each operation runs in its own transaction (CAP-500). A completion checks the filing against the catalog and the
- * profile, asks the decision service, assigns the sequence, seals and logs the canonical bytes, rewrites the version
- * tables from the replay (REG-043), and writes its events to the outbox in the same transaction (CAP-410). A refused
- * decision rejects the filing with no row, no chain entry and no event (REG-026, REG-029).
+ * Each operation of this port runs in its own transaction (CAP-500); the provider types it calls join that
+ * transaction (CAP-207). A completion checks the filing against the catalog and the profile, asks the decision
+ * service, assigns the sequence, seals and logs the canonical bytes, rewrites the version tables from the replay
+ * (REG-043), and hands its events to the event publisher, whose default writes the outbox in the same transaction
+ * (CAP-410). Every final status, {@code completed}, {@code rejected} or {@code withdrawn}, takes the next sequence and
+ * is sealed, chained, logged and recorded by a {@code filing.recorded} event (REG-030, REG-031, REG-102). A rejection
+ * or a withdrawal opens no row and emits no {@code state.changed} (REG-026, REG-029). The events are also fired as CDI
+ * events; an observer that needs the commit uses {@code @Observes(during = TransactionPhase.AFTER_SUCCESS)}.
  *
  * <p>
  * Idempotency (CAP-503): each write reserves its key in a short transaction of its own, which a concurrent request
@@ -152,6 +157,7 @@ public class LocalFilingService implements FilingService {
     private final DecisionService decisions;
     private final SealAndLog seals;
     private final AuthorizationEngine authorization;
+    private final EventPublisher publisher;
     private final Clock clock;
     private final RegistryEvents events;
     private final RegistryMetrics metrics;
@@ -160,7 +166,8 @@ public class LocalFilingService implements FilingService {
     LocalFilingService(RegistryCatalog catalog, FilingStore filings, ChainStore chain, VersionStore versions,
             RecordStore records, @Identifier("registry") PartyDirectory parties,
             @Identifier("registry") DecisionService decisions, @Identifier("registry") SealAndLog seals,
-            @Identifier("registry") AuthorizationEngine authorization, @Identifier("registry") Clock clock,
+            @Identifier("registry") AuthorizationEngine authorization,
+            @Identifier("registry") EventPublisher publisher, @Identifier("registry") Clock clock,
             RegistryEvents events, RegistryMetrics metrics) {
         this.catalog = catalog;
         this.filings = filings;
@@ -171,6 +178,7 @@ public class LocalFilingService implements FilingService {
         this.decisions = decisions;
         this.seals = seals;
         this.authorization = authorization;
+        this.publisher = publisher;
         this.clock = clock;
         this.events = events;
         this.metrics = metrics;
@@ -347,9 +355,9 @@ public class LocalFilingService implements FilingService {
     private CompletionResult reject(Filing filing, Instant now, String reason, List<String> decisionIds) {
         List<String> ids = new ArrayList<>(filing.decisionIds());
         ids.addAll(decisionIds);
-        Filing rejected = copy(filing, ProcessingStatus.REJECTED, null, null, now, now, filing.deadlineStatus(), ids,
-                filing.changes());
-        filings.update(rejected, reason);
+        Filing rejected = sealAndStore(sequenced(filing, ProcessingStatus.REJECTED, now, filing.deadlineStatus(), ids,
+                filing.changes()), reason);
+        emit(List.of(FilingRecordedEvent.from(rejected)));
         metrics.rejected();
         LOG.debugf("filing %s rejected: %s", filing.id(), reason);
         return new CompletionResult.Rejected(rejected, reason);
@@ -437,12 +445,8 @@ public class LocalFilingService implements FilingService {
             }
         }
 
-        filings.lockRegister(register);
-        Optional<ChainEntry> last = chain.last(register);
-        long sequence = last.map(e -> e.sequence() + 1).orElse(1L);
-        String previous = last.map(ChainEntry::commitment).orElse(null);
-        Filing done = copy(filing, ProcessingStatus.COMPLETED, sequence, previous, now, now, deadlineStatus,
-                decisionIds, changes);
+        Filing done = sequenced(filing, ProcessingStatus.COMPLETED, now, deadlineStatus, decisionIds, changes);
+        long sequence = done.sequence();
         held.add(done);
         List<Tombstone> allTombstones = new ArrayList<>(tombstones.values());
         allTombstones.addAll(newTombstones);
@@ -454,11 +458,8 @@ public class LocalFilingService implements FilingService {
             return reject(filing, now, "the replay refuses the filing: " + e.getMessage(), List.of());
         }
 
-        // Seal last, then write: the chain, the salt, the filing, the tombstones, the versions, the outbox.
-        Seal seal = seals.seal(done.id(), Canonical.bytes(done));
-        chain.append(new ChainEntry(register, sequence, done.id(), seal.commitment()));
-        chain.saveSalt(done.id(), seal.salt());
-        filings.update(done, null);
+        // Seal, chain and log, then the tombstones, the versions and the events, all in this transaction.
+        sealAndStore(done, null);
         for (Tombstone t : newTombstones) {
             filings.delete(t.filingId());
             chain.addTombstone(t);
@@ -470,10 +471,7 @@ public class LocalFilingService implements FilingService {
         if (!changed.isEmpty()) {
             out.add(new StateChangedEvent(done.id(), register, sequence, done.effectiveAt(), changed));
         }
-        for (RegistryEvent e : out) {
-            records.outbox(Outbox.row(e, catalog.eventSource(), now));
-        }
-        out.forEach(events::fire);
+        emit(out);
         metrics.completed();
         LOG.debugf("filing %s completed as sequence %d of %s", done.id(), sequence, register);
         return new CompletionResult.Completed(done);
@@ -537,6 +535,36 @@ public class LocalFilingService implements FilingService {
         RowSet o = c.opens();
         return new FilingChanges(new RowSet(o.assets(), o.ownerGroups(), entitlements, o.encumbrances()), c.ends(),
                 c.restates());
+    }
+
+    /**
+     * Gives a filing its final status, the next sequence of its register and the commitment before it (REG-030).
+     *
+     * <p>
+     * It takes the lock of the register, which the transaction keeps until it ends, so that sequences have no gap.
+     */
+    private Filing sequenced(Filing filing, ProcessingStatus status, Instant now, DeadlineStatus deadlineStatus,
+            List<String> decisionIds, FilingChanges changes) {
+        filings.lockRegister(filing.registerCode());
+        Optional<ChainEntry> last = chain.last(filing.registerCode());
+        long sequence = last.map(e -> e.sequence() + 1).orElse(1L);
+        String previous = last.map(ChainEntry::commitment).orElse(null);
+        return copy(filing, status, sequence, previous, now, now, deadlineStatus, decisionIds, changes);
+    }
+
+    /** Seals and logs a filing in its final status, appends its chain entry and keeps its salt (REG-031, REG-032). */
+    private Filing sealAndStore(Filing done, String rejectionReason) {
+        Seal seal = seals.seal(done.id(), Canonical.bytes(done));
+        chain.append(new ChainEntry(done.registerCode(), done.sequence(), done.id(), seal.commitment()));
+        chain.saveSalt(done.id(), seal.salt());
+        filings.update(done, rejectionReason);
+        return done;
+    }
+
+    /** Publishes events in this transaction, then fires them in process. */
+    private void emit(List<RegistryEvent> out) {
+        out.forEach(publisher::publish);
+        out.forEach(events::fire);
     }
 
     private static List<RowChange> rowChanges(Filing done, List<Tombstone> destroyed) {
@@ -603,9 +631,9 @@ public class LocalFilingService implements FilingService {
             throw new IdempotencyKeyInFlightException(id);
         }
         try {
-            Filing withdrawn = copy(filing, ProcessingStatus.WITHDRAWN, null, null, null, now,
-                    filing.deadlineStatus(), filing.decisionIds(), filing.changes());
-            filings.update(withdrawn, null);
+            Filing withdrawn = sealAndStore(sequenced(filing, ProcessingStatus.WITHDRAWN, now,
+                    filing.deadlineStatus(), filing.decisionIds(), filing.changes()), null);
+            emit(List.of(FilingRecordedEvent.from(withdrawn)));
             filings.finish(WITHDRAW, id, key.value(), id, now);
             return new WithdrawResult.Withdrawn(withdrawn);
         } catch (RuntimeException e) {

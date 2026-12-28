@@ -8,8 +8,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
 
 import org.fpsot.psc.registry.api.Clock;
 
@@ -37,7 +35,6 @@ public class SettableClock implements Clock {
     }
 
     @Override
-    @Transactional(TxType.REQUIRES_NEW)
     public Instant now() {
         return now.get();
     }
@@ -47,7 +44,6 @@ public class SettableClock implements Clock {
      *
      * @param instant the new instant
      */
-    @Transactional(TxType.REQUIRES_NEW)
     public void set(Instant instant) {
         now.set(Objects.requireNonNull(instant, "instant"));
     }

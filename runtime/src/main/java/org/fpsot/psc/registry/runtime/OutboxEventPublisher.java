@@ -5,7 +5,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
 
 import org.fpsot.psc.registry.api.Clock;
 import org.fpsot.psc.registry.api.EventPublisher;
@@ -18,9 +17,9 @@ import io.smallrye.common.annotation.Identifier;
  * (REG-102, CAP-410).
  *
  * <p>
- * It runs in its own transaction (CAP-500). The filing service does not call it: a completion writes its events to
- * the same outbox in its own transaction, so that an event leaves only with the filing it records. A relay of the
- * application reads the outbox and exports it.
+ * A provider type (CAP-207): it joins the transaction of the port operation that calls it, so an event leaves only
+ * with the filing it records (CAP-410, CAP-508). A relay of the application reads the outbox and exports it. An
+ * adopter that replaces it receives every event of every final status, in that same transaction.
  */
 @ApplicationScoped
 @Typed(OutboxEventPublisher.class)
@@ -38,7 +37,7 @@ public class OutboxEventPublisher implements EventPublisher {
     }
 
     @Override
-    @Transactional(TxType.REQUIRES_NEW)
+    @Transactional
     public void publish(RegistryEvent event) {
         records.outbox(Outbox.row(event, catalog.eventSource(), clock.now()));
     }

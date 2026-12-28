@@ -2,10 +2,13 @@
 package org.fpsot.psc.registry.api;
 
 /**
- * The port to the decision service, which decides eligibility, fees and exemptions for a register (REG-026).
+ * The provider type of the decision service, which decides eligibility, fees and exemptions for a register (REG-026).
  *
  * <p>
  * The register never computes a decision itself; it stores the id of the decision record.
+ *
+ * <p>
+ * A provider type; its implementation joins the transaction of the port operation that calls it.
  */
 public interface DecisionService {
 

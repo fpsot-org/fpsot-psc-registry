@@ -7,8 +7,6 @@ import java.util.Set;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
 
 import org.fpsot.psc.registry.api.DecisionRequest;
 import org.fpsot.psc.registry.api.DecisionResult;
@@ -43,7 +41,6 @@ public class StubDecisionService implements DecisionService {
     }
 
     @Override
-    @Transactional(TxType.REQUIRES_NEW)
     public DecisionResult decide(DecisionRequest request) {
         String id = UuidV7.next();
         if (!ELIGIBILITY.equals(request.decisionType())) {

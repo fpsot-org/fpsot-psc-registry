@@ -11,8 +11,6 @@ import java.util.Optional;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import jakarta.transaction.Transactional.TxType;
 
 import org.fpsot.psc.registry.api.PartyDirectory;
 import org.fpsot.psc.registry.model.Party;
@@ -83,13 +81,11 @@ public class InMemoryPartyDirectory implements PartyDirectory {
     }
 
     @Override
-    @Transactional(TxType.REQUIRES_NEW)
     public boolean exists(String partyId) {
         return types.containsKey(partyId);
     }
 
     @Override
-    @Transactional(TxType.REQUIRES_NEW)
     public Optional<PartyType> partyType(String partyId) {
         return Optional.ofNullable(types.get(partyId));
     }

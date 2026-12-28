@@ -4,11 +4,14 @@ package org.fpsot.psc.registry.api;
 import org.fpsot.psc.registry.model.Checkpoint;
 
 /**
- * The port to the seal and the transparency log of a register (REG-031, REG-032).
+ * The provider type of the seal and the transparency log of a register (REG-031, REG-032).
  *
  * <p>
  * The local default of this release is the stand-in of the fixtures: the sealed bytes are the canonical bytes, and the
  * log is an RFC 6962 tree for each shard with unsigned checkpoints. It claims no profile of the log specification.
+ *
+ * <p>
+ * A provider type; its implementation joins the transaction of the port operation that calls it.
  */
 public interface SealAndLog {
 

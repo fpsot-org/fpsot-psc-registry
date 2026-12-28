@@ -4,11 +4,14 @@ package org.fpsot.psc.registry.api;
 import java.time.Instant;
 
 /**
- * The port that tells a register the current instant (REG-023).
+ * The provider type that tells a register the current instant (REG-023).
  *
  * <p>
  * The default reads the system clock. A test build may set it, as the repository declares under TST-029, to replay
- * the dates of the fixtures. The time zone comes from the profile, not from this port.
+ * the dates of the fixtures. The time zone comes from the profile, not from this provider type.
+ *
+ * <p>
+ * A provider type; its implementation joins the transaction of the port operation that calls it.
  */
 public interface Clock {
 
