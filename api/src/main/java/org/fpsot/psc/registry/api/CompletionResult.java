@@ -7,7 +7,7 @@ import org.fpsot.psc.registry.model.Filing;
 import org.fpsot.psc.registry.model.ProcessingStatus;
 
 /**
- * The result of a request to bring a filing to a final processing status (REG-024).
+ * The result of a request to complete or reject a filing (REG-024).
  */
 public sealed interface CompletionResult {
 
@@ -44,32 +44,19 @@ public sealed interface CompletionResult {
     }
 
     /**
-     * The registrar withdrew the filing before completion; it changes no row.
-     *
-     * @param filing the withdrawn filing
-     */
-    record Withdrawn(Filing filing) implements CompletionResult {
-
-        /**
-         * Creates the result: a missing filing, or one that is not withdrawn, is rejected.
-         */
-        public Withdrawn {
-            requireStatus(filing, ProcessingStatus.WITHDRAWN);
-        }
-    }
-
-    /**
-     * The transition is not allowed, such as from a final status: the filing did not change.
+     * The register refused the request: the filing did not change.
      *
      * @param reason why the register refused
+     * @param message a sentence for the problem details
      */
-    record Refused(String reason) implements CompletionResult {
+    record Refused(RefusalReason reason, String message) implements CompletionResult {
 
         /**
-         * Creates the result: a missing reason is rejected.
+         * Creates the result: a missing value is rejected.
          */
         public Refused {
             Objects.requireNonNull(reason, "reason");
+            Objects.requireNonNull(message, "message");
         }
     }
 

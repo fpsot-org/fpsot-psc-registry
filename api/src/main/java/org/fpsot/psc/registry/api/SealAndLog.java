@@ -16,7 +16,8 @@ public interface SealAndLog {
      * Seals the canonical bytes of a completed filing and appends its commitment to the log.
      *
      * <p>
-     * Not idempotent: each call draws a new salt and appends a new entry.
+     * Not idempotent, and called without a key: the runtime calls it inside the transaction that completes a filing,
+     * and dedupes by the filing id. Each call draws a new salt and appends a new entry.
      *
      * @param filingId the filing, which names the seal and its salt for a later destruction
      * @param canonical the canonical bytes of the filing

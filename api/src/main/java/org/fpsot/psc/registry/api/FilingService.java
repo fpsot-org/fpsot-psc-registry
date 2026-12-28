@@ -14,9 +14,9 @@ import org.fpsot.psc.registry.model.StateSnapshot;
  * The port through which other capabilities file with a register and read it, in embedded and in remote mode.
  *
  * <p>
- * No operation changes the content of a filing or deletes it (REG-104). Each write states whether it is idempotent
- * with {@link Idempotent}; the reads carry no annotation and are safe to repeat (CAP-503). An implementation runs each
- * operation in its own transaction (CAP-500).
+ * No operation changes the content of a filing or deletes it (REG-104). Every operation states with
+ * {@link Idempotent} whether a repeated call is safe, and every operation that is not takes an
+ * {@link IdempotencyKey} (CAP-503). An implementation runs each operation in its own transaction (CAP-500).
  */
 public interface FilingService {
 
@@ -24,8 +24,9 @@ public interface FilingService {
      * Stores a new filing in its initial processing status, under an idempotency key (REG-104, API-060).
      *
      * <p>
-     * Idempotent: the same key with the same request returns the first result as a {@link SubmitResult.Duplicate}, and
-     * the same key with another request returns a {@link SubmitResult.Conflict}.
+     * Idempotent: the same key with the same request returns the first answer as a {@link SubmitResult.Duplicate}.
+     * The same key with another request returns a {@link SubmitResult.Conflict}, and while the first request still
+     * runs, a {@link SubmitResult.InFlight}.
      *
      * @param request the filing as the client submits it
      * @param key the idempotency key of the request
@@ -35,30 +36,33 @@ public interface FilingService {
     SubmitResult submit(FilingRequest request, IdempotencyKey key);
 
     /**
-     * Brings a filing to a final processing status: completed, rejected or withdrawn (REG-024).
+     * Completes or rejects a filing (REG-024).
      *
      * <p>
-     * Not idempotent: a second call finds the filing final and returns {@link CompletionResult.Refused}. Completion
+     * Not idempotent: a second call finds the filing final and returns a {@link CompletionResult.Refused}. Completion
      * computes the changes, assigns the sequence, seals and chains the filing, and emits its events.
      *
      * @param filingId the filing
+     * @param key the idempotency key of the request
      * @param request the final status asked for, with the registrar and the reason
      * @return the result of the transition
      */
     @Idempotent(false)
-    CompletionResult complete(FilingId filingId, CompletionRequest request);
+    CompletionResult complete(FilingId filingId, IdempotencyKey key, CompletionRequest request);
 
     /**
      * Withdraws a filing before its completion, by a change of processing status and never a deletion (REG-104).
      *
      * <p>
-     * Not idempotent: a second call finds the filing final and returns {@link WithdrawResult.Refused}.
+     * Not idempotent: a second call finds the filing final and returns a {@link WithdrawResult.Refused}.
      *
      * @param filingId the filing
+     * @param key the idempotency key of the request
+     * @param actor the filer or the registrar who withdraws
      * @return the result of the withdrawal
      */
     @Idempotent(false)
-    WithdrawResult withdraw(FilingId filingId);
+    WithdrawResult withdraw(FilingId filingId, IdempotencyKey key, Actor actor);
 
     /**
      * Reads a filing, or its tombstone once destroyed (REG-027, REG-094).
@@ -66,6 +70,7 @@ public interface FilingService {
      * @param filingId the filing
      * @return the filing or its tombstone, or empty when the register holds neither
      */
+    @Idempotent(true)
     Optional<FilingView> filing(FilingId filingId);
 
     /**
@@ -76,6 +81,7 @@ public interface FilingService {
      * @param recordedAt the instant up to which completed filings count
      * @return the snapshot
      */
+    @Idempotent(true)
     StateSnapshot snapshot(RegisterCode registerCode, Instant validAt, Instant recordedAt);
 
     /**
@@ -84,24 +90,32 @@ public interface FilingService {
      * @param registerCode the register
      * @return one entry for each completed filing, the first one first
      */
+    @Idempotent(true)
     List<ChainEntry> chain(RegisterCode registerCode);
 
     /**
-     * Searches a register by one of its search modes (REG-080 to REG-083).
+     * Searches a register by one of its search modes and records the search (REG-080 to REG-083).
      *
      * <p>
-     * It changes no row, but it leaves a {@code SearchRecord} for each search, under REG-082.
+     * Not idempotent: each search leaves its own {@code SearchRecord}, under REG-082.
      *
      * @param request the search
-     * @return the search records that this search left, one in this release
+     * @param key the idempotency key of the request
+     * @return the record of the search, whose {@code resultIds} are the rows found
      */
-    List<SearchRecord> search(SearchRequest request);
+    @Idempotent(false)
+    SearchRecord search(SearchRequest request, IdempotencyKey key);
 
     /**
      * Issues an extract of a register for a view and an access policy (REG-084).
      *
+     * <p>
+     * Not idempotent: each call issues a new extract with its own id.
+     *
      * @param request the extract asked for
+     * @param key the idempotency key of the request
      * @return the extract, with each field the view shows and each omission
      */
-    Extract extract(ExtractRequest request);
+    @Idempotent(false)
+    Extract extract(ExtractRequest request, IdempotencyKey key);
 }

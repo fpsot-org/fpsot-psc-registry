@@ -2,7 +2,6 @@
 package org.fpsot.psc.registry.api;
 
 import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.Objects;
 
 /**
@@ -55,9 +54,13 @@ public record Seal(byte[] salt, String commitment, String logEntryId) {
         return Objects.hash(Arrays.hashCode(salt), commitment, logEntryId);
     }
 
+    /**
+     * Returns the commitment and the log entry; the salt stays out of logs and messages.
+     *
+     * @return a text without the salt
+     */
     @Override
     public String toString() {
-        return "Seal[salt=" + HexFormat.of().formatHex(salt) + ", commitment=" + commitment + ", logEntryId="
-                + logEntryId + "]";
+        return "Seal[salt=(" + salt.length + " bytes), commitment=" + commitment + ", logEntryId=" + logEntryId + "]";
     }
 }

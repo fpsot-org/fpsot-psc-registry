@@ -15,7 +15,8 @@ public interface EventPublisher {
      * Publishes an event.
      *
      * <p>
-     * Not idempotent: each call publishes a new event with a new id; a consumer drops duplicates by source and id
+     * Not idempotent, and called without a key: the runtime calls it inside the transaction that completes a filing,
+     * and dedupes by the filing id. A consumer drops duplicates by source and id
      * (API-104).
      *
      * @param event the event data

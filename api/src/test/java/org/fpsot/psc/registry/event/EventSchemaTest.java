@@ -101,17 +101,36 @@ class EventSchemaTest {
     void theEnvelopeCarriesTheCloudEventsAttributes() {
         Instant time = Instant.parse("2026-06-26T15:00:00Z");
         CloudEventEnvelope envelope = CloudEventEnvelope.of(filingRecorded02(), "019a1b2c-3d4e-7f10-8a10-000000001001",
-                time);
+                time, "/v1/filings");
         JsonNode fixture = fixtureEvent("filing-recorded.json");
         JsonNode json = serialize(envelope);
 
         assertEquals("1.0", envelope.specversion());
-        assertEquals("/registry/v1/filings", envelope.source());
         assertEquals("application/json", envelope.datacontenttype());
-        for (String attribute : List.of("specversion", "id", "type", "time", "datacontenttype", "subject",
-                "dataschema", "data")) {
-            assertEquals(fixture.get(attribute), json.get(attribute), attribute);
-        }
+        // Every attribute of the fixture, the source included, and nothing more.
+        assertEquals(fixture, json);
+    }
+
+    @Test
+    void theStateChangedEnvelopeMatchesTheFixture() {
+        CloudEventEnvelope envelope = CloudEventEnvelope.of(stateChanged02(), "019a1b2c-3d4e-7f10-8a10-000000001002",
+                Instant.parse("2026-06-26T15:00:00Z"), "/v1/filings");
+
+        assertEquals(fixtureEvent("state-changed.json"), serialize(envelope));
+    }
+
+    @Test
+    void anEnvelopeNeedsASource() {
+        assertThrows(IllegalArgumentException.class,
+                () -> CloudEventEnvelope.of(stateChanged02(), "1", Instant.parse("2026-06-26T15:00:00Z"), " "));
+    }
+
+    @Test
+    void theTypeLiteralsAreTheOnesOfTheSpecification() {
+        assertEquals("org.fpsot.registry.filing.recorded", FilingRecordedEvent.TYPE);
+        assertEquals("org.fpsot.registry.state.changed", StateChangedEvent.TYPE);
+        assertEquals("org.fpsot.registry.filing.recorded", filingRecorded02().type());
+        assertEquals("org.fpsot.registry.state.changed", stateChanged02().type());
     }
 
     @Test
@@ -175,8 +194,7 @@ class EventSchemaTest {
     }
 
     private static Set<ValidationMessage> validate(String type, JsonNode data) {
-        String resource = "org/fpsot/psc/registry/events/" + type + ".schema.json";
-        try (InputStream in = open(resource)) {
+        try (InputStream in = open(RegistryEvent.schemaResourceOf(type))) {
             JsonSchema schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(in);
             return schema.validate(data);
         } catch (IOException e) {

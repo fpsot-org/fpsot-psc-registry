@@ -8,26 +8,30 @@ import java.util.Set;
 import org.fpsot.psc.registry.model.ProcessingStatus;
 
 /**
- * A request of a registrar to bring a filing to a final processing status (REG-024).
+ * A request of a registrar to complete or reject a filing (REG-024).
  *
- * @param target the final status asked for: completed, rejected or withdrawn
- * @param actorId the registrar who acts, an opaque identifier (IAM-091)
+ * <p>
+ * A withdrawal is not a completion: it goes through {@link FilingService#withdraw}.
+ *
+ * @param target the final status asked for: completed or rejected
+ * @param actor the registrar who acts
  * @param reason why, required for a rejection, otherwise {@code null} or a note
  */
-public record CompletionRequest(ProcessingStatus target, String actorId, String reason) {
+public record CompletionRequest(ProcessingStatus target, Actor actor, String reason) {
 
-    private static final Set<ProcessingStatus> FINAL = EnumSet.of(ProcessingStatus.COMPLETED, ProcessingStatus.REJECTED,
-            ProcessingStatus.WITHDRAWN);
+    private static final Set<ProcessingStatus> TARGETS = EnumSet.of(ProcessingStatus.COMPLETED,
+            ProcessingStatus.REJECTED);
 
     /**
-     * Creates the request: a missing value, a target that is not final, or a rejection without a reason is rejected.
+     * Creates the request: a missing value, a target other than completed or rejected, or a rejection without a
+     * reason is rejected.
      */
     public CompletionRequest {
         Objects.requireNonNull(target, "target");
-        if (!FINAL.contains(target)) {
-            throw new IllegalArgumentException("target must be completed, rejected or withdrawn: " + target.code());
+        if (!TARGETS.contains(target)) {
+            throw new IllegalArgumentException("target must be completed or rejected: " + target.code());
         }
-        Codes.notBlank(actorId, "actorId");
+        Objects.requireNonNull(actor, "actor");
         if (target == ProcessingStatus.REJECTED && (reason == null || reason.isBlank())) {
             throw new IllegalArgumentException("a rejection needs a reason");
         }

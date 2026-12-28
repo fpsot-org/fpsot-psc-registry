@@ -24,6 +24,14 @@ final class Codes {
         return value;
     }
 
+    static String uuidV7(String value, String name) {
+        uuid(value, name);
+        if (value.charAt(14) != '7') {
+            throw new IllegalArgumentException(name + " must be a UUID of version 7: " + value);
+        }
+        return value;
+    }
+
     static String code(String value, String name) {
         Objects.requireNonNull(value, name);
         if (!CODE.matcher(value).matches()) {

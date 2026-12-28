@@ -13,8 +13,8 @@ import java.lang.annotation.Target;
  * <p>
  * A remote adapter retries only an operation marked {@code @Idempotent(true)}. An operation marked
  * {@code @Idempotent(false)} gets a timeout and a circuit breaker but no retry, and its remote call carries an
- * {@code Idempotency-Key} header when the contract asks for one. An operation without this annotation only reads, and
- * repeating it changes nothing.
+ * {@code Idempotency-Key} header. Every operation of {@link FilingService} carries this annotation. On the other
+ * ports, an operation without it only reads, and repeating it changes nothing.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

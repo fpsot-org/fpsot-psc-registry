@@ -116,8 +116,7 @@
     <version.archunit>1.5.1</version.archunit>
     <version.errorprone>2.52.0</version.errorprone>
     <version.findsecbugs>1.14.0</version.findsecbugs>
-
-    <!-- Test libraries outside the Quarkus BOM. -->
+    <!-- Test library for the event schemas; the Quarkus BOM does not manage it. -->
     <version.json-schema-validator>1.5.9</version.json-schema-validator>
     <version.nullaway>0.14.4</version.nullaway>
 

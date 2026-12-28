@@ -13,7 +13,8 @@ public interface DecisionService {
      * Asks for a decision and returns its result.
      *
      * <p>
-     * Not idempotent: each call leaves a new decision record (DEC-040).
+     * Not idempotent, and called without a key: the runtime calls it inside the transaction that completes a filing,
+     * and dedupes by the filing id. Each call leaves a new decision record (DEC-040).
      *
      * @param request the decision type, the filing and the input facts
      * @return the result, one of the four kinds of DEC-024

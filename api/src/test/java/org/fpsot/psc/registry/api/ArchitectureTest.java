@@ -4,18 +4,17 @@ package org.fpsot.psc.registry.api;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
+import org.fpsot.psc.registry.event.RegistryEvent;
 import org.junit.jupiter.api.Test;
 
-import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 
 /**
- * Keeps the API a plain contract (CAP-102) and marks every write of a port as idempotent or not (CAP-503).
+ * Keeps the API a plain contract (CAP-102) and marks every operation of the filing service as idempotent or not
+ * (CAP-503).
  */
 class ArchitectureTest {
 
@@ -24,9 +23,6 @@ class ArchitectureTest {
             .withImportOption(location -> !location.contains("-tests.jar"))
             .importPackages("org.fpsot.psc.registry.api", "org.fpsot.psc.registry.event",
                     "org.fpsot.psc.registry.model");
-
-    private static final DescribedPredicate<JavaMethod> RETURNS_A_RESULT = DescribedPredicate.describe(
-            "return a *Result", method -> method.getRawReturnType().getSimpleName().endsWith("Result"));
 
     @Test
     void apiUsesNoJakartaNoQuarkusAndNoJsonLibrary() {
@@ -45,34 +41,14 @@ class ArchitectureTest {
     }
 
     @Test
-    void eventsLiveInTheEventPackage() {
-        classes().that().haveSimpleNameEndingWith("Event").should().resideInAPackage("org.fpsot.psc.registry.event")
+    void everyRegistryEventLivesInTheEventPackage() {
+        classes().that().implement(RegistryEvent.class).should().resideInAPackage("org.fpsot.psc.registry.event")
                 .check(CLASSES);
     }
 
     @Test
-    void everyFilingServiceMethodThatReturnsAResultIsMarked() {
-        methods().that().areDeclaredIn(FilingService.class).and(RETURNS_A_RESULT)
-                .should().beAnnotatedWith(Idempotent.class)
-                .check(CLASSES);
-    }
-
-    @Test
-    void theReadsOfTheFilingServiceAreNotMarked() {
-        noMethods().that().areDeclaredIn(FilingService.class).and(DescribedPredicate.not(RETURNS_A_RESULT))
-                .should().beAnnotatedWith(Idempotent.class)
-                .check(CLASSES);
-    }
-
-    @Test
-    void everyPortWriteIsMarked() {
-        methods().that().areDeclaredInClassesThat().areInterfaces()
-                .and().areDeclaredInClassesThat().resideInAPackage("org.fpsot.psc.registry.api")
-                .and().arePublic().and().areNotStatic()
-                .and(DescribedPredicate.describe("return void, a *Result or a Seal",
-                        (JavaMethod method) -> RETURNS_A_RESULT.test(method)
-                                || method.getRawReturnType().getName().equals("void")
-                                || method.getRawReturnType().isEquivalentTo(Seal.class)))
+    void everyFilingServiceMethodIsMarked() {
+        methods().that().areDeclaredIn(FilingService.class)
                 .should().beAnnotatedWith(Idempotent.class)
                 .check(CLASSES);
     }

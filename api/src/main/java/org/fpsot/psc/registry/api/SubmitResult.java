@@ -7,51 +7,46 @@ import java.util.Objects;
 import org.fpsot.psc.registry.model.Filing;
 
 /**
- * The result of a submission of a filing (REG-104, API-060).
+ * The result of a submission of a filing under an idempotency key (REG-104, API-060, CAP-503).
  *
  * <p>
- * A REST adapter maps {@link Accepted} to 201, {@link Duplicate} to the first answer, {@link Conflict} to 422 and
- * {@link Invalid} to 422 with the problems (CAP-503).
+ * A REST adapter maps {@link Accepted} to 201, {@link Duplicate} to the first answer, {@link Conflict} to 422,
+ * {@link InFlight} to 409 and {@link Invalid} to 422 with the problems.
  */
 public sealed interface SubmitResult {
 
     /**
      * The register stored the filing in its initial processing status.
      *
-     * @param filingId the id of the filing
-     * @param stored the filing as stored
+     * @param stored the filing as stored, with its id
      */
-    record Accepted(String filingId, Filing stored) implements SubmitResult {
+    record Accepted(Filing stored) implements SubmitResult {
 
         /**
-         * Creates the result: a missing value, or a filing id that disagrees with the stored filing, is rejected.
+         * Creates the result: a missing filing is rejected.
          */
         public Accepted {
-            Objects.requireNonNull(filingId, "filingId");
             Objects.requireNonNull(stored, "stored");
-            if (!filingId.equals(stored.id())) {
-                throw new IllegalArgumentException("filingId must be the id of the stored filing: " + filingId);
-            }
         }
     }
 
     /**
-     * The key came back with the same request: the register stored nothing new and names the first filing.
+     * The key came back with the same request: the register stored nothing new and repeats the first answer.
      *
-     * @param firstFilingId the id of the filing that the first request created
+     * @param stored the filing that the first request stored
      */
-    record Duplicate(String firstFilingId) implements SubmitResult {
+    record Duplicate(Filing stored) implements SubmitResult {
 
         /**
-         * Creates the result: a missing value is rejected.
+         * Creates the result: a missing filing is rejected.
          */
         public Duplicate {
-            Objects.requireNonNull(firstFilingId, "firstFilingId");
+            Objects.requireNonNull(stored, "stored");
         }
     }
 
     /**
-     * The key came back with another request: the register stored nothing and names the first filing.
+     * The key came back with another request: the register stored nothing.
      *
      * @param firstFilingId the id of the filing that the first request created
      */
@@ -61,6 +56,21 @@ public sealed interface SubmitResult {
          * Creates the result: a missing value is rejected.
          */
         public Conflict {
+            Objects.requireNonNull(firstFilingId, "firstFilingId");
+        }
+    }
+
+    /**
+     * The key came back while the first request was still running: the register stored nothing.
+     *
+     * @param firstFilingId the id of the filing that the first request is creating
+     */
+    record InFlight(String firstFilingId) implements SubmitResult {
+
+        /**
+         * Creates the result: a missing value is rejected.
+         */
+        public InFlight {
             Objects.requireNonNull(firstFilingId, "firstFilingId");
         }
     }
