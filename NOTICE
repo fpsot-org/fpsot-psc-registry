@@ -47,3 +47,9 @@ runtime/src/main/resources/fpsot/registry/parties.json is an unchanged copy of
 examples/pleasure-craft/parties.json of the FPSOT registry specification,
 https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0. It holds synthetic
 parties only. License: Community-Spec-1.0, the license of that specification.
+
+app/src/test/resources/features/en/pleasure-craft-license.feature and
+app/src/test/resources/features/fr/pleasure-craft-license.feature are unchanged
+copies of examples/features/ of the FPSOT registry specification,
+https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0.
+License: Community-Spec-1.0, the license of that specification.

@@ -21,6 +21,239 @@
   <properties>
     <!-- CAP-603: native support since this release, declared in this POM and never inherited. -->
     <fpsot.native.since>0.1.0</fpsot.native.since>
+    <!-- CAP-308: the reference assembly is never a product, so it is never published. -->
     <maven.deploy.skip>true</maven.deploy.skip>
+    <!-- The mode of the filing service port, read by the Quarkus build of this module (CAP-501). The
+         remote build passes -Dfpsot.app.mode=remote, which activates the profile mode-remote. A system
+         property fpsot.registry.mode would also reach the extension tests of the deployment module. -->
+    <fpsot.registry.mode>embedded</fpsot.registry.mode>
+    <!-- The integration tests run the artifact under the test profile, so the build uses it too: the
+         fixtures of the reference assembly exist only in a test build (CAP-308). -->
+    <quarkus.profile>test</quarkus.profile>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- The core first, then the capability BOM (CAP-302). -->
+      <dependency>
+        <groupId>${quarkus.platform.group-id}</groupId>
+        <artifactId>${quarkus.platform.artifact-id}</artifactId>
+        <version>${quarkus.platform.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.fpsot.psc.registry</groupId>
+        <artifactId>fpsot-psc-registry-bom</artifactId>
+        <version>${project.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <!-- The two capabilities; the Quarkus build adds their deployment modules. Versions from the BOM. -->
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-runtime</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-client</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.notice</groupId>
+      <artifactId>fpsot-psc-notice-runtime</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+
+    <!-- The assembly keys of CAP-401 to CAP-404 and the platform pieces of the assembly. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-hibernate-orm</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-jdbc-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-flyway</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-openapi</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-health</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-micrometer-registry-prometheus</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-cyclonedx</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-container-image-jib</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-rest-client</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-fault-tolerance</artifactId>
+    </dependency>
+
+    <!-- Build order only: the deployment modules of the reactor are built before the assembly. -->
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-deployment</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.notice</groupId>
+      <artifactId>fpsot-psc-notice-deployment</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
+    <!-- Test. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-junit</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>rest-assured</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-java</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- The JSON report of Cucumber needs this module; the Quarkus BOM manages it. -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.datatype</groupId>
+      <artifactId>jackson-datatype-jdk8</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-model</artifactId>
+      <version>${project.version}</version>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>${quarkus.platform.group-id}</groupId>
+        <artifactId>quarkus-maven-plugin</artifactId>
+        <extensions>true</extensions>
+        <configuration>
+          <!-- The build reads the mode from here; a property of the POM alone does not reach it. -->
+          <properties>
+            <fpsot.registry.mode>${fpsot.registry.mode}</fpsot.registry.mode>
+          </properties>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>build</goal>
+              <goal>generate-code</goal>
+              <goal>generate-code-tests</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <fpsot.registry.mode>${fpsot.registry.mode}</fpsot.registry.mode>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <systemPropertyVariables>
+            <native.image.path>${project.build.directory}/${project.build.finalName}-runner</native.image.path>
+            <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+            <maven.home>${maven.home}</maven.home>
+            <fpsot.registry.mode>${fpsot.registry.mode}</fpsot.registry.mode>
+            <fpsot.app.basedir>${project.basedir}</fpsot.app.basedir>
+            <fpsot.app.image>localhost/fpsot-org/fpsot-psc-registry-app:${project.version}</fpsot.app.image>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <!-- The remote build of the assembly: the client module provides the filing service port,
+           which calls a registry in another process (CAP-501, demonstration 3). -->
+      <id>mode-remote</id>
+      <activation>
+        <property>
+          <name>fpsot.app.mode</name>
+          <value>remote</value>
+        </property>
+      </activation>
+      <properties>
+        <fpsot.registry.mode>remote</fpsot.registry.mode>
+      </properties>
+    </profile>
+  </profiles>
 </project>

@@ -114,6 +114,8 @@
 
     <!-- Analysis libraries (COD-104, style edition 2026). -->
     <version.archunit>1.5.1</version.archunit>
+    <!-- Cucumber JVM for the feature files of the reference assembly; the Quarkus BOM does not manage it. -->
+    <version.cucumber>8.1.0</version.cucumber>
     <version.errorprone>2.52.0</version.errorprone>
     <version.findsecbugs>1.14.0</version.findsecbugs>
     <!-- Test library for the event schemas; the Quarkus BOM does not manage it. -->
@@ -144,6 +146,18 @@
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit-junit5</artifactId>
         <version>${version.archunit}</version>
+      </dependency>
+      <!-- Not managed by quarkus-bom 3.40.2.1; used by the reference assembly only. -->
+      <dependency>
+        <groupId>io.cucumber</groupId>
+        <artifactId>cucumber-java</artifactId>
+        <version>${version.cucumber}</version>
+      </dependency>
+      <!-- cucumber-core 8.1.0 names this one by a range; the version it resolves to is pinned here. -->
+      <dependency>
+        <groupId>io.cucumber</groupId>
+        <artifactId>query</artifactId>
+        <version>16.4.0</version>
       </dependency>
       <!-- Not managed by quarkus-bom 3.40.2.1 (it manages only io.rest-assured:json-schema-validator,
            which has no draft 2020-12). The 1.5 line builds on Jackson 2, which the BOM manages. -->

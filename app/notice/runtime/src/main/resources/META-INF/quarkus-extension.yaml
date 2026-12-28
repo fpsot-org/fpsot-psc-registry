@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# The descriptor of the synthetic second capability notice, which exists to test composition
+# with the registry capability. It is never published.
+name: Notice test capability
+description: >-
+  A synthetic capability that counts the filings of a register in a period, through the filing
+  service port of the registry capability.
+metadata:
+  status: experimental
+  unlisted: true
+  config:
+    - fpsot.notice.
+  requires-quarkus-core: "[3.40,)"

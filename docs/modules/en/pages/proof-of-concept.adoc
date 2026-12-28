@@ -2,7 +2,7 @@
 = Proof of concept: what the build and the startup report
 :description: The messages that Quarkus 3.40.2.1 gives when the registry capability is composed, overridden or misconfigured.
 
-This page records what the extension tests of the deployment module observed.
+This page records what the tests of the deployment module and of the reference assembly observed.
 Each message below is copied from a test run on Quarkus 3.40.2.1.
 A message that names a test class or a temporary file shows a placeholder instead.
 
@@ -113,11 +113,40 @@ ArC fails on the injection points before it reads such items.
 
 == Demonstration 3: one port embedded and remote
 
-This section is a placeholder until the reference assembly exists.
 The proof runs two processes.
-The embedded build runs as a container started by Testcontainers.
-The remote build holds the `notice` capability, which calls the registry through the client module.
-An earlier plan let one instance serve itself in remote mode; that plan is withdrawn.
+The embedded build of the reference assembly runs as a container image.
+Jib builds that image into the local Podman store during the embedded build.
+
+[source,shell]
+----
+./mvnw -B -T 8 -pl app -am verify -Dquarkus.container-image.build=true
+./mvnw -B -T 8 -pl app -am verify -Dfpsot.app.mode=remote
+----
+
+The second build sets `fpsot.registry.mode=remote` for the Quarkus build of the assembly only.
+A system property of the same name would also reach the extension tests of the deployment module.
+
+`RegistryServerResource` starts the image and its own PostgreSQL 18 with Testcontainers.
+It files the six filings of the fixture in that registry.
+It then gives the remote build the key `quarkus.rest-client.registry.url`.
+The `notice` capability of the remote build counts the filings completed from May to August 2026.
+It calls `FilingService`, and the client module sends the calls to the container.
+`RemoteModeIT` observed a count of 5, the same count as the chain of the container.
+The remote build answers 404 on every path of the registry, under CAP-507.
+
+`RemoteModeNoUrlIT` starts the remote build without the client URL.
+The REST client is built on its first use, so the startup succeeds.
+The first count then fails, and the client turns the failure into `RegistryUnavailableException`.
+The `notice` capability answers 503 with this body.
+
+[source,json]
+----
+{"type":"about:blank","status":503,"title":"Service Unavailable","detail":"The registry cannot answer: RegistryUnavailableException"}
+----
+
+The Cucumber scenarios `@CAP-501` and `@CAP-507` run in both builds.
+The embedded build runs the scenario of the local adapter.
+The remote build runs the scenarios of the client and of the missing routes.
 
 == Build properties and the mode
 
@@ -210,3 +239,95 @@ Reason: Datasource 'registry' was deactivated automatically because its URL is n
 ----
 
 The beans of the runtime module now look the persistence unit and the datasource up on use.
+
+== Demonstration 1: two capabilities in one assembly
+
+The reference assembly holds the registry capability and the synthetic capability `notice`.
+`notice` owns the schema `notice`, the prefix `fpsot.notice` and the path `/notice/v1/periods`.
+It counts the filings of a period through the port `FilingService` of the API module.
+
+`CompositionIT` runs the assembly jar against one PostgreSQL 18.
+`GET /registry/v1/openapi` answers 303, and `GET /notice/v1/periods` answers 200.
+Flyway wrote six migrations in `registry.flyway_schema_history` and one in `notice.flyway_schema_history`.
+The readiness of the management interface lists the checks `fpsot-psc-registry` and `fpsot-psc-notice`.
+
+`DescriptorsTest` reads the two extension descriptors on the class path.
+They provide `org.fpsot.psc.registry` and `org.fpsot.psc.notice`.
+Their configuration prefixes are `fpsot.registry.` and `fpsot.notice.`.
+`NoticeAloneTest` starts `notice` with no registry module and a test port.
+It counts one filing of June 2026, so `notice` needs the API module only.
+
+== Demonstration 4: two schemas on one database
+
+`PostgresResource` starts one PostgreSQL 18 container with the database `city`.
+It gives the two datasources the same JDBC URL, and Dev Services stay off.
+`TwoSchemasIT` finds the schemas `registry` and `notice` in that one database.
+It counts the foreign keys whose two tables lie in different schemas.
+The count is 0, while the registry schema holds foreign keys of its own.
+
+== Demonstration 5: two OpenAPI documents
+
+`OpenApiDocumentsIT` reads the three documents of the assembly.
+`/q/openapi-registry` holds only paths under `/registry/v1/`.
+`/q/openapi-notice` holds only `/notice/v1/periods`.
+`/q/openapi` holds both sets of paths.
+The test fixtures of the assembly are hidden from every document.
+
+The management interface of the assembly is on.
+SmallRye OpenAPI then serves the documents on the management port by default.
+The redirect of `/registry/v1/openapi` points to the main port, where the document then answered 404.
+The assembly therefore sets `quarkus.smallrye-openapi.management.enabled=false`.
+
+The registry document declares no `servers` entry.
+Each path carries the base path `/registry` instead.
+API-019 asks for the base path in the server URL, so this gap stays open.
+
+== Demonstration 6: the BOM after the Quarkus BOM
+
+The POM of the assembly imports `quarkus-bom` first, then `fpsot-psc-registry-bom`.
+It declares the capability modules without versions, and the BOM supplies them.
+The Enforcer rules `requireUpperBoundDeps` and `dependencyConvergence` pass on the assembly.
+The tool `tools/bomcheck` checks the flattened BOM itself.
+
+== Demonstration 8: the checker of the specification
+
+`ConformanceExportIT` files the six filings of the fixture through the API.
+The fixed clock of the test build gives each step the instants of the fixture.
+The assembly reads the log once after sequence 2, so the register publishes a checkpoint of size 2.
+The test then issues a search, a certified agency extract and a public view.
+
+The test writes what the API serves in the layout of `examples/pleasure-craft`.
+The salts come from a fixture of the test build, since the API never shows a salt.
+The events come from the files of the outbox relay.
+`scripts/run-conformance.sh` takes the checker at the commit of the tag v0.2.0 and checks each file by SHA-256.
+It runs `check-examples.py` on the export, then the mutation cases of `test-examples.sh`.
+
+[source,text]
+----
+ok: the files of the specification match commit becbbddc84d9862863d4c7833b23acdd86f4dbbd
+== check-examples.py on the export
+PASS: filings 4, tombstones 2, chain entries 6, snapshots 7, extracts 2, profiles 3, packs 1, holder declarations 1, feature pairs 1
+ok: the export passes the checker
+== test-examples.sh: each broken copy of the export must fail for its reason
+note: linkml-validate is not installed, so only the structural check runs
+ok: case filing-edited-in-place fails
+[... 57 more cases ...]
+ok: case feature-unknown-filing-type fails
+PASS: every case
+----
+
+The 59 mutation cases each failed for their own reason.
+The export leaves out one event: the state change of the destruction filing.
+Its rows have the change `destroyed`, which the event schema allows.
+The checker compares the rows with the opened and ended rows of the filing.
+With that event, the check failed.
+
+[source,text]
+----
+FAIL: examples/pleasure-craft/events/04-state-changed.json: data.rows must list the rows that the filing opened and ended (REG-102)
+----
+
+The first run showed a gap of the registry.
+The API refused a public view without subjects, so it could not show the public view of the fixture.
+The public view of a closed register now names no subject, no field and no last filing.
+It lists the omitted fields with their reasons, under REG-012.
