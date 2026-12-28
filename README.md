@@ -26,3 +26,11 @@ The first build runs the embedded mode and builds the container image, here with
 The second build runs the remote mode against that image; it fails when the image is absent or stale.
 `-Dfpsot.app.allow-missing-image=true` lets the remote tests skip instead.
 `scripts/run-conformance.sh` runs the checker of the registry specification on the export of `ConformanceExportIT`.
+
+The native build runs `native-image` in a pinned Mandrel builder container, then the same tests against the executable.
+The second command builds the native `prod` container image.
+
+```shell
+./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=false
+./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=true -DskipITs
+```
