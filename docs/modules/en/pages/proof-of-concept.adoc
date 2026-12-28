@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: Apache-2.0
+= Proof of concept: what the build and the startup report
+:description: The messages that Quarkus 3.40.2.1 gives when the registry capability is composed, overridden or misconfigured.
+
+This page records what the extension tests of the deployment module observed.
+Each message below is copied from a test run on Quarkus 3.40.2.1.
+A message that names a test class or a temporary file shows a placeholder instead.
+
+The tests use `QuarkusExtensionTest` from `io.quarkus:quarkus-junit-internal`.
+Each test class builds one application from the runtime module and a few test beans.
+Most tests need no database.
+One test starts PostgreSQL 18 through Dev Services.
+
+== Demonstration 1 (negative): duplicate capability name
+
+The runtime module declares the capability name `org.fpsot.psc.registry` in its extension descriptor.
+`DuplicateCapabilityTest` adds a second provider of the same name.
+The build fails before any bean is created.
+
+[source,text]
+----
+java.lang.IllegalStateException: Please make sure there is only one provider of the following capabilities:
+capability org.fpsot.psc.registry is provided by:
+  - org.example:duplicate-registry
+  - org.fpsot.psc.registry:fpsot-psc-registry-runtime:0.1.0-SNAPSHOT
+----
+
+The second provider is a build step that the test adds to the build chain.
+A test jar that holds only an extension descriptor is not enough.
+The test bootstrap does not read such a jar as an extension.
+The composition test of the reference assembly repeats this proof with two real extensions.
+
+== Demonstration 2: override routes and the tie
+
+Each default of the capability is a `@DefaultBean` with `@Priority(1000)`.
+The provider types carry the qualifier `@Identifier("registry")`, so an override carries it too.
+
+[cols="2,3,2",options="header"]
+|===
+|Test |What it builds |What wins
+
+|`OverrideByDefaultBeanTest`
+|A plain bean of the same type and qualifier
+|The plain bean
+
+|`OverrideByAlternativeTest`
+|A plain bean and an `@Alternative @Priority(2000)` class
+|The alternative
+
+|`OverrideByAlternativeProducerTest`
+|An `@Alternative @Priority(2000)` producer method
+|The produced bean
+
+|`OverrideBySelectedAlternativesTest`
+|An alternative of priority 2000 and one with no priority, named in `quarkus.arc.selected-alternatives`
+|The named alternative
+
+|`ChainOrderTest`
+|Three beans of one chain type, with priorities 100, 10 and none
+|All three, in the order 100, 10, 0
+
+|`ChainWithAlternativeTest`
+|The same three beans and one `@Alternative @Priority(5)` bean
+|The alternative alone
+|===
+
+The selected alternative wins because the setting gives it the priority `Integer.MAX_VALUE`.
+In a chain, one alternative removes every plain member.
+A chain type and a single-provider type must therefore stay different types.
+
+=== The tie
+
+`TieFailsBuildTest` builds two `@Alternative @Priority(2000)` beans of one type.
+The build fails at the first injection point of that type.
+
+[source,text]
+----
+jakarta.enterprise.inject.spi.DeploymentException: jakarta.enterprise.inject.AmbiguousResolutionException: Ambiguous dependencies for type org.fpsot.psc.registry.api.DecisionService and qualifiers [@Identifier("registry")]
+	- injection target: parameter 'decisions' of org.fpsot.psc.registry.runtime.LocalFilingService constructor
+	- declared on CLASS bean [types=[java.lang.Object, org.fpsot.psc.registry.runtime.LocalFilingService], qualifiers=[@Any, @Default], target=org.fpsot.psc.registry.runtime.LocalFilingService]
+	- available beans:
+		- CLASS bean [types=[..., <SecondPatch>], qualifiers=[@Any, @Identifier("registry")], target=<SecondPatch>]
+		- CLASS bean [types=[..., <FirstPatch>], qualifiers=[@Any, @Identifier("registry")], target=<FirstPatch>]
+		- PRODUCER METHOD bean [types=[java.lang.Object, org.fpsot.psc.registry.api.DecisionService], qualifiers=[@Any, @Identifier("registry")], target=org.fpsot.psc.registry.api.DecisionService decisionService(org.fpsot.psc.registry.runtime.StubDecisionService local), declaringBean=org.fpsot.psc.registry.runtime.RegistryProducers]
+----
+
+The list of available beans still shows the default producer.
+The resolution drops it only after it finds the candidates.
+
+=== The missing provider
+
+`MissingProviderFailsBuildTest` builds with `fpsot.registry.mode=remote` and no client module.
+No bean then provides the port `FilingService`.
+Without the check of the deployment module, ArC reports one generic error per REST resource.
+
+[source,text]
+----
+jakarta.enterprise.inject.spi.DeploymentException: Found 4 deployment problems:
+[1] Unsatisfied dependency for type org.fpsot.psc.registry.api.FilingService and qualifiers [@Default]
+	- injection target: parameter 'filings' of org.fpsot.psc.registry.runtime.rest.RegistersResource constructor
+----
+
+The deployment module checks the port after bean discovery, before ArC validates the injection points.
+The build then fails with one message that names the fix.
+
+[source,text]
+----
+jakarta.enterprise.inject.UnsatisfiedResolutionException: fpsot-psc-registry: no FilingService provider; set fpsot.registry.mode to embedded or remote, or add fpsot-psc-registry-client
+----
+
+A `ValidationErrorBuildItem` cannot carry this message.
+ArC fails on the injection points before it reads such items.
+
+== Build properties and the mode
+
+`IfBuildPropertyTest` builds with no `fpsot.registry.mode`.
+The embedded adapter `LocalFilingService` is present, because it declares `enableIfMissing = true`.
+`IfBuildPropertyRemoteTest` builds with `fpsot.registry.mode=remote` and a test bean that stands for the client.
+The embedded adapter is then absent, and so is the readiness check of the capability.
+
+`UnknownModeFailsBuildTest` builds with a typo in the mode.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.mode must be embedded or remote, not embeded
+----
+
+== Configuration validation
+
+`ConfigValidationTest` sets `fpsot.registry.unknown=1`.
+The startup fails.
+
+[source,text]
+----
+io.smallrye.config.ConfigValidationException: Configuration validation failed:
+	SRCFG00050: fpsot.registry.unknown in PropertiesConfigSource[source=<application.properties>]:3 does not map to any root
+----
+
+A first version had a build-time root on the same prefix `fpsot.registry`.
+With that root, the same test started without any error.
+Quarkus then ignores every unknown key under the shared prefix, at run time too.
+The capability therefore keeps one mapping on its prefix, the run-time one.
+That mapping also declares `mode`, which only the build reads.
+
+== The fixed clock
+
+A test build may set `fpsot.registry.clock=fixed`.
+`IfBuildPropertyTest` uses it on its database.
+`FixedClockProdGuardTest` builds a production jar with the same setting, and the build fails.
+
+[source,text]
+----
+io.quarkus.builder.BuildException: Build failure: Build failed due to errors
+	[error]: Build step io.quarkus.arc.deployment.ArcProcessor#generateResources threw an exception: jakarta.enterprise.inject.spi.DeploymentException: io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.clock=fixed is allowed in test and dev builds only
+----
+
+The check sees the values that the build sees.
+A value given only at run time, such as an environment variable, escapes it.
+
+== Starting without a database
+
+The capability starts when the datasource `registry` is inactive.
+Its readiness check then reports down, with `datasource` set to `inactive`.
+`ReadinessCheckTest` proves it.
+
+Quarkus fails the startup when a bean receives an inactive datasource or persistence unit directly.
+The first run showed this message.
+
+[source,text]
+----
+io.quarkus.arc.InactiveBeanException: Bean is not active: SYNTHETIC bean [class=io.agroal.api.AgroalDataSource, id=<id>]
+Reason: Datasource 'registry' was deactivated automatically because its URL is not set. [...]
+----
+
+The beans of the runtime module now look the persistence unit and the datasource up on use.

@@ -130,8 +130,6 @@
               <capabilities>
                 <provides>org.fpsot.psc.registry</provides>
               </capabilities>
-              <!-- Validated once the deployment module exists and declares its dependencies. -->
-              <skipExtensionValidation>true</skipExtensionValidation>
             </configuration>
           </execution>
         </executions>
