@@ -385,7 +385,7 @@ Mandrel 25.0.5.1 n’offre aucune option pour une nomenclature intégrée, donc 
 L’extension `quarkus-cyclonedx` écrit plutôt une nomenclature de l’exécutable.
 L’exécutable n’est pas reproductible, comme CAP-606 s’y attend.
 Cette preuve locale ne porte aucune attestation de provenance selon CAP-701.
-La tâche de publication de l’intégration continue la produira.
+L’assemblage est une cible d’essai, donc aucun flux de travail ne publie ni n’atteste ses images.
 
 === L’image de conteneur
 

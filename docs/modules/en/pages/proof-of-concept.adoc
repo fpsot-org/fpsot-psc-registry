@@ -384,7 +384,7 @@ Mandrel 25.0.5.1 offers no option for an embedded bill of materials, so the reco
 The `quarkus-cyclonedx` extension writes a bill of materials of the executable instead.
 The executable is not reproducible, as CAP-606 expects.
 This local proof carries no provenance attestation under CAP-701.
-The release job of the continuous integration will produce it.
+The assembly is a test target, so no workflow publishes or attests its images.
 
 === The container image
 

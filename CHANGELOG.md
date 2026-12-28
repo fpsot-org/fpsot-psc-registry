@@ -61,7 +61,7 @@ They are not part of the proof-of-concept demonstrations.
 - The other file checks of report §6: editorconfig-checker, yamllint, check-jsonschema and sqlfluff.
 - The cap of 100 lines on each script.
 - A secret scan in CI.
-- A run of the test suite against the built container image. The container workflow checks its labels and user.
+- A run of the test suite against the built container image. The container workflow checks its labels and user, starts it beside PostgreSQL and pushes no image.
 - The aggregate SBOM in CycloneDX 1.7, under CAP-701. `cyclonedx-maven-plugin` 2.9.3 writes version 1.6.
 - The registry specification patch list: the `state.changed` event of a destruction fails the REG-102 check of the checker, the CloudEvents `source` of the fixture omits the base path, and the allowed payment and review transitions of REG-024.
 

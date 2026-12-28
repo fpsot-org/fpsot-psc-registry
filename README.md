@@ -212,6 +212,7 @@ That pull request sets every POM to the version and gives `CHANGELOG.md` its sec
 The `pre-release` workflow checks it, and `release-prepare` checks `main` again after the merge.
 A person then pushes a signed annotated tag `vX.Y.Z`, as VCS-106 asks.
 The tag starts the workflows `release-perform`, `native` and `container`.
+`container` builds the JVM and native images of `app` as a proof, starts them and pushes nothing.
 
 `release-perform` signs and bundles the published modules, then attests the bundle, the aggregate SBOM and the OpenVEX document.
 It rebuilds from the tag, compares with `artifact:compare`, and creates the GitHub release.

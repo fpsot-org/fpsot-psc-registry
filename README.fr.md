@@ -213,6 +213,7 @@ Cette demande règle chaque POM sur la version et donne à `CHANGELOG.md` sa sec
 Le flux `pre-release` la vérifie, et `release-prepare` vérifie de nouveau `main` après la fusion.
 Une personne pousse ensuite une étiquette annotée et signée `vX.Y.Z`, comme le demande VCS-106.
 L’étiquette lance les flux de travail `release-perform`, `native` et `container`.
+`container` construit les images JVM et native de `app` comme preuve, les démarre et ne pousse rien.
 
 `release-perform` signe et regroupe les modules publiés, puis atteste le paquet, la nomenclature agrégée et le document OpenVEX.
 Il reconstruit à partir de l’étiquette, compare avec `artifact:compare` et crée la version GitHub.

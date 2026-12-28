@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # CAP-607, COD-752: the container images of the reference assembly, built with Jib on the
-# Universal Base Images that application.properties pins by digest. A pull request builds the
-# JVM image into Podman and checks its labels; nothing is pushed. A release tag vX.Y.Z pushes
-# the JVM image and the native image to ghcr.io/fpsot-org/fpsot-psc-registry-app, then signs
-# each by digest with cosign and attests its provenance.
+# Universal Base Images that application.properties pins by digest. The assembly is a test
+# target, never a product (CAP-308), so this workflow pushes, signs and publishes nothing.
+# A pull request builds the JVM image into Podman. A release tag vX.Y.Z builds the JVM image
+# and the native image as a proof. Each image is checked and started beside PostgreSQL.
 name: container
 on:
   pull_request:
@@ -21,7 +21,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   MAVEN_ARGS: -B -ntp -Dstyle.color=never
-  IMAGE: ghcr.io/fpsot-org/fpsot-psc-registry-app
+  # postgres:18, read 2026-12-28, as in the db-matrix job of build.yml.
+  POSTGRES_IMAGE: postgres@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
 jobs:
   build:
     if: github.event_name == 'pull_request'
@@ -31,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No dependency cache: this workflow also publishes images (zizmor cache-poisoning).
+      # No dependency cache: the release job builds on tags (zizmor cache-poisoning).
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
@@ -40,28 +41,16 @@ jobs:
         env:
           FPSOT_REVISION: ${{ github.sha }}
         run: ./mvnw -T 8 -pl app -am package -Dno-format -DskipTests -DskipITs -Ppodman -Dquarkus.container-image.build=true
-      - name: Labels and user (CAP-607)
+      - name: Labels, user and start (CAP-607)
         run: |
           image="$(podman images --format '{{.Repository}}:{{.Tag}}' | grep fpsot-psc-registry-app | head -n 1)"
           test -n "$image" || { echo "no image fpsot-psc-registry-app in Podman"; exit 1; }
-          labels="$(podman image inspect --format '{{json .Labels}}' "$image")"
-          for key in source revision version licenses; do
-            jq -e --arg k "org.opencontainers.image.$key" 'has($k)' <<<"$labels" >/dev/null \
-              || { echo "$image has no label org.opencontainers.image.$key"; exit 1; }
-          done
-          user="$(podman image inspect --format '{{.Config.User}}' "$image")"
-          case "$user" in ''|0|root|0:*|root:*) echo "$image runs as root ('$user')"; exit 1 ;; esac
-          echo "$image: labels present, user $user"
+          bash scripts/check-container-image.sh "$image" "$POSTGRES_IMAGE"
 
   release:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -71,7 +60,7 @@ jobs:
             suffix: ''
           # -T 1: the native profile caps native-image at --parallelism=8 and a 6 GB heap.
           - kind: native
-            args: -T 1 -Dnative -Ppodman
+            args: -T 1 -Dnative
             suffix: -native
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,32 +86,21 @@ jobs:
           for _ in $(seq 1 30); do [ -S "$sock" ] && break; sleep 1; done
           test -S "$sock"
           echo "DOCKER_HOST=unix://$sock" >> "$GITHUB_ENV"
-      - name: Build and push the ${{ matrix.kind }} image
+      - name: Build the ${{ matrix.kind }} image into Podman
         env:
           ARGS: ${{ matrix.args }}
           SUFFIX: ${{ matrix.suffix }}
           TAG: ${{ github.ref_name }}
           FPSOT_REVISION: ${{ github.sha }}
-          QUARKUS_CONTAINER_IMAGE_USERNAME: ${{ github.actor }}
-          QUARKUS_CONTAINER_IMAGE_PASSWORD: ${{ github.token }}
-        # A prod build (-DskipITs), pushed by Jib straight to the registry.
+        # A prod build (-DskipITs): Jib loads the image into Podman and pushes nothing.
         run: |
           # shellcheck disable=SC2086
-          ./mvnw $ARGS -pl app -am package -Dno-format -DskipTests -DskipITs \
-            -Dquarkus.container-image.build=true -Dquarkus.container-image.push=true \
-            -Dquarkus.container-image.registry=ghcr.io \
+          ./mvnw $ARGS -pl app -am package -Dno-format -DskipTests -DskipITs -Ppodman \
+            -Dquarkus.container-image.build=true -Dquarkus.container-image.push=false \
             -Dquarkus.container-image.tag="${TAG#v}$SUFFIX"
-          echo "DIGEST=$(cat app/target/jib-image.digest)" >> "$GITHUB_ENV"
-      - name: Log in to ghcr.io for cosign and the attestation
-        env:
-          ACTOR: ${{ github.actor }}
-          TOKEN: ${{ github.token }}
-        run: docker login ghcr.io -u "$ACTOR" --password-stdin <<<"$TOKEN"
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - name: Sign by digest (CAP-607)
-        run: cosign sign --yes "$IMAGE@$DIGEST"
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ env.DIGEST }}
-          push-to-registry: true
+          echo "IMAGE_TAG=${TAG#v}$SUFFIX" >> "$GITHUB_ENV"
+      - name: Labels, user and start (CAP-607)
+        run: |
+          image="$(podman images --format '{{.Repository}}:{{.Tag}}' | grep "fpsot-psc-registry-app:$IMAGE_TAG\$" | head -n 1)"
+          test -n "$image" || { echo "no image fpsot-psc-registry-app:$IMAGE_TAG in Podman"; exit 1; }
+          bash scripts/check-container-image.sh "$image" "$POSTGRES_IMAGE"
