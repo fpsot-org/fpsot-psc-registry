@@ -84,6 +84,7 @@ import org.fpsot.psc.registry.model.NormalizationStep;
 import org.fpsot.psc.registry.model.Omission;
 import org.fpsot.psc.registry.model.OwnerGroup;
 import org.fpsot.psc.registry.model.ProcessingStatus;
+import org.fpsot.psc.registry.model.PublicityRegime;
 import org.fpsot.psc.registry.model.RegisterDeclaration;
 import org.fpsot.psc.registry.model.RowKind;
 import org.fpsot.psc.registry.model.RowReference;
@@ -92,6 +93,7 @@ import org.fpsot.psc.registry.model.SearchMode;
 import org.fpsot.psc.registry.model.SearchRecord;
 import org.fpsot.psc.registry.model.StateSnapshot;
 import org.fpsot.psc.registry.model.Tombstone;
+import org.fpsot.psc.registry.model.VisibilityClass;
 import org.fpsot.psc.registry.rules.Canonical;
 import org.fpsot.psc.registry.rules.Commitment;
 import org.fpsot.psc.registry.rules.CorrectionCheck;
@@ -828,7 +830,14 @@ public class LocalFilingService implements FilingService {
         Instant validAt = request.validAt() == null ? now : request.validAt();
         Instant recordedAt = request.recordedAt() == null ? now : request.recordedAt();
         StateSnapshot snapshot = state(reg).snapshot(validAt, recordedAt);
-        Map<String, HistoryRow> rows = rowsOf(snapshot, request.subjects());
+        // The public view of a closed register neither confirms nor denies a record (REG-012): no subject, no field
+        // and no last filing, only the omitted fields. Any other extract states its subjects (REG-084).
+        boolean silent = request.view() == VisibilityClass.PUBLIC && reg.publicityRegime() == PublicityRegime.CLOSED;
+        if (request.subjects().isEmpty() && !silent) {
+            throw new IllegalArgumentException("the extract must state its subjects");
+        }
+        List<RowReference> subjects = silent ? List.of() : request.subjects();
+        Map<String, HistoryRow> rows = rowsOf(snapshot, subjects);
         Map<String, FieldPolicy> policies = new LinkedHashMap<>();
         catalog.pack(reg).fieldDefaults().forEach(p -> policies.put(p.path(), p));
         reg.fieldPolicies().forEach(p -> policies.put(p.path(), p));
@@ -842,11 +851,11 @@ public class LocalFilingService implements FilingService {
             String kind = p.path().substring(0, dot);
             List<HistoryRow> of = rows.values().stream().filter(r -> r.getClass().getSimpleName().equals(kind))
                     .toList();
-            if (of.isEmpty()) {
+            if (p.visibility().ordinal() > request.view().ordinal() && (silent || !of.isEmpty())) {
+                omissions.putIfAbsent(p.path(), new Omission(p.path(), p.omissionReason()));
                 continue;
             }
-            if (p.visibility().ordinal() > request.view().ordinal()) {
-                omissions.putIfAbsent(p.path(), new Omission(p.path(), p.omissionReason()));
+            if (of.isEmpty() || p.visibility().ordinal() > request.view().ordinal()) {
                 continue;
             }
             for (HistoryRow r : of) {
@@ -856,14 +865,15 @@ public class LocalFilingService implements FilingService {
             }
         }
         long lastSequence = snapshot.lastFilingSequence();
-        String lastFilingId = chain.chain(reg.code()).stream().filter(e -> e.sequence() == lastSequence)
-                .map(ChainEntry::filingId).findFirst().orElse(null);
+        String lastFilingId = silent ? null
+                : chain.chain(reg.code()).stream().filter(e -> e.sequence() == lastSequence)
+                        .map(ChainEntry::filingId).findFirst().orElse(null);
         String id = UuidV7.of(now).toString();
         if (!filings.reserve(new FilingStore.KeyRecord(EXTRACT, reg.code(), key.value(), digest, id, false, now))) {
             throw inFlight(reg.code());
         }
         try {
-            Extract extract = new Extract(id, now, now, null, reg.code(), request.extractType(), request.subjects(),
+            Extract extract = new Extract(id, now, now, null, reg.code(), request.extractType(), subjects,
                     request.view(), request.accessPolicy(), validAt, recordedAt, lastSequence, lastFilingId, fields,
                     List.copyOf(omissions.values()), now);
             byte[] salt = new byte[Seal.MIN_SALT_LENGTH];

@@ -16,9 +16,10 @@ import org.fpsot.psc.registry.model.VisibilityClass;
  *
  * @param registerCode the register
  * @param extractType the type of extract
- * @param subjects the rows the extract is about, at least one
+ * @param subjects the rows the extract is about, at least one except for a public view
  * @param view the visibility class of the reader
- * @param accessPolicy the code of the access policy, the purpose of the read (REG-076)
+ * @param accessPolicy the code of the access policy, the purpose of the read (REG-076), or {@code null} for a public
+ *        view
  * @param validAt the valid instant of the state, or {@code null} for the instant of the clock port
  * @param recordedAt the record instant of the state, or {@code null} for the instant of the clock port
  */
@@ -26,16 +27,25 @@ public record ExtractRequest(String registerCode, String extractType, List<RowRe
         VisibilityClass view, String accessPolicy, Instant validAt, Instant recordedAt) {
 
     /**
-     * Creates the request: a missing value, an invalid code or an empty list of subjects is rejected.
+     * Creates the request: a missing value or an invalid code is rejected.
+     *
+     * <p>
+     * A public view needs no subject and no access policy, since the public view of a closed register neither confirms
+     * nor denies a record (REG-012). Any other view names at least one subject (REG-084) and its access policy
+     * (REG-074).
      */
     public ExtractRequest {
         Codes.code(registerCode, "registerCode");
         Codes.code(extractType, "extractType");
         subjects = List.copyOf(Objects.requireNonNull(subjects, "subjects"));
-        if (subjects.isEmpty()) {
-            throw new IllegalArgumentException("subjects must hold at least one row");
-        }
         Objects.requireNonNull(view, "view");
-        Codes.code(accessPolicy, "accessPolicy");
+        if (view != VisibilityClass.PUBLIC) {
+            if (subjects.isEmpty()) {
+                throw new IllegalArgumentException("subjects must hold at least one row");
+            }
+            Codes.code(accessPolicy, "accessPolicy");
+        } else if (accessPolicy != null) {
+            Codes.code(accessPolicy, "accessPolicy");
+        }
     }
 }
