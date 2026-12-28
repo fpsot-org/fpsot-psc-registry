@@ -1,0 +1,23 @@
+# Build output
+target/
+
+# Local scratch
+.superpowers/
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.project
+.classpath
+.settings/
+.factorypath
+.apt_generated/
+nbproject/
+nbactions.xml
+
+# Operating system files
+.DS_Store
+Thumbs.db
