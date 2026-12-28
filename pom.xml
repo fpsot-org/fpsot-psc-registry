@@ -564,6 +564,9 @@
                 <configuration>
                   <doclint>all</doclint>
                   <failOnWarnings>true</failOnWarnings>
+                  <!-- The modules have no module-info, and the module path cannot read some Quarkus jars
+                       (quarkus-rest-client-jaxrs names a provider that it does not hold). -->
+                  <legacyMode>true</legacyMode>
                 </configuration>
               </execution>
             </executions>
