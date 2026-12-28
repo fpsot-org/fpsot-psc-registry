@@ -22,6 +22,9 @@ The release turns this section into `[0.1.0]` with its date.
 - `fpsot-psc-registry-bom`: the bill of materials of the published modules, imported after `quarkus-bom`.
 - The reference assembly `fpsot-psc-registry-app`, not published, with the synthetic second capability `notice`, the outbox relay, the business records, the conformance export and the native build.
 - `scripts/run-conformance.sh`, `scripts/check-native-property.sh`, `scripts/check-matrix.py`, `tools/bomcheck` and `tools/matrixgen`.
+- The GitHub Actions workflows `build`, `security`, `native`, `container`, `pre-release`, `release-prepare` and `release-perform`, with `.github/project.yml` and `zizmor.yml`.
+- `scripts/check-spdx.sh`, `scripts/check-gherkin.py`, `scripts/check-release-version.sh`, `scripts/release-vex.sh`, and `scripts/check-release-tag.sh` from the shared workflows.
+- The system property `fpsot.test.postgres.image` of the integration tests, `postgres:18` by default, for the PostgreSQL 17 and 18 runs.
 - The documentation in English and French: the README, the Antora component in `docs/`, the configuration reference, `SECURITY.md`, `publiccode.yml` and the proof-of-concept report.
 
 ### Proof-of-concept verdicts
@@ -36,7 +39,7 @@ The page `proof-of-concept.adoc` of the documentation holds the observed message
 - Stated, with no test: CAP-506, in the README and on the requirements page.
 - Open: CAP-409, CAP-500 on pool cost, CAP-508, CAP-701, CAP-704.
 
-The release workflow produces the signatures, the Sigstore bundles, the aggregate SBOM, the provenance and the VEX document of each release.
+The release workflow produces the PGP signatures, the aggregate SBOM, the provenance attestations and the OpenVEX document of each release.
 They are not part of the proof-of-concept demonstrations.
 
 ### Deferred to v0.2
@@ -50,6 +53,11 @@ They are not part of the proof-of-concept demonstrations.
 - A warning when `fpsot.registry.mode` is set at run time, where it has no effect.
 - The checkpoint is published only when a client reads the log.
 - The Maven profile `it` is keyed on `skipITs`, so `-DskipITs=false` skips the fixtures.
+- The Sigstore bundles of CAP-700, a SHOULD. The release signs with PGP only.
+- The shared code release workflow of COD-804. The local release workflow gives SLSA Build Level 2, not 3.
+- A failing `dependency:analyze-only`: it only reports, since each Quarkus extension would need a declared list and an ignore list.
+- OpenSSF Scorecard, under COD-806.
+- The aggregate SBOM in CycloneDX 1.7, under CAP-701. `cyclonedx-maven-plugin` 2.9.3 writes version 1.6.
 - The registry specification patch list: the `state.changed` event of a destruction fails the REG-102 check of the checker, the CloudEvents `source` of the fixture omits the base path, and the allowed payment and review transitions of REG-024.
 
 [Unreleased]: https://github.com/fpsot-org/fpsot-psc-registry/commits/main

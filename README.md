@@ -183,6 +183,8 @@ A build with `-DskipITs` is a `prod` build, without the fixtures.
 The first build runs the embedded mode and builds the container image, here with Podman.
 The second build runs the remote mode against that image; it fails when the image is absent or stale.
 `-Dfpsot.app.allow-missing-image=true` lets the remote tests skip instead.
+The integration tests run on `postgres:18`.
+`-Dfpsot.test.postgres.image=postgres:17` selects another image.
 
 The remote wiring of the tests is a proof-of-concept simplification.
 The server is the embedded test image, and the remote build of the same assembly calls it.
@@ -201,6 +203,25 @@ The second command builds the native `prod` container image.
 
 `./mvnw -B -T 8 -Pdocs -pl docs -am package -DskipTests` regenerates the configuration reference under `docs/modules/ROOT/partials/config/`.
 The Antora component `fpsot-psc-registry` lives in `docs/`.
+
+## Releasing
+
+The workflows under `.github/workflows/` build, check and release this repository.
+A release starts with a pull request that changes `release.current-version` in `.github/project.yml`.
+That pull request sets every POM to the version and gives `CHANGELOG.md` its section.
+The `pre-release` workflow checks it, and `release-prepare` checks `main` again after the merge.
+A person then pushes a signed annotated tag `vX.Y.Z`, as VCS-106 asks.
+The tag starts the workflows `release-perform`, `native` and `container`.
+
+`release-perform` signs and bundles the published modules, then attests the bundle, the aggregate SBOM and the OpenVEX document.
+It rebuilds from the tag, compares with `artifact:compare`, and creates the GitHub release.
+It never publishes `app`, the `notice` capability under `app/notice`, or `docs`.
+After the release, a pull request sets the POMs to `release.next-version`.
+
+The Maven Central step runs only when the repository variable `CENTRAL_NAMESPACE_VERIFIED` is `true`.
+Until the Central Portal verifies the namespace `org.fpsot`, the workflow skips that job.
+Once the variable is `true`, a person re-runs all the jobs of the run of the tag.
+The environments `release` and `central` hold the secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `CENTRAL_USERNAME` and `CENTRAL_TOKEN`.
 
 ## License
 

@@ -184,6 +184,8 @@ Une construction avec `-DskipITs` est une construction `prod`, sans ces montages
 La première construction exécute le mode intégré et construit l’image de conteneur, ici avec Podman.
 La seconde exécute le mode distant contre cette image ; elle échoue si l’image est absente ou périmée.
 `-Dfpsot.app.allow-missing-image=true` permet plutôt aux essais du mode distant de s’ignorer.
+Les essais d’intégration s’exécutent sur `postgres:18`.
+`-Dfpsot.test.postgres.image=postgres:17` choisit une autre image.
 
 Le câblage distant des essais est une simplification propre à la preuve de concept.
 Le serveur est l’image d’essai du mode intégré, et la construction distante du même assemblage l’appelle.
@@ -202,6 +204,25 @@ La seconde commande construit l’image de conteneur native `prod`.
 
 `./mvnw -B -T 8 -Pdocs -pl docs -am package -DskipTests` produit de nouveau la référence de configuration sous `docs/modules/ROOT/partials/config/`.
 Le composant Antora `fpsot-psc-registry` réside dans `docs/`.
+
+## Publication des versions
+
+Les flux de travail sous `.github/workflows/` construisent, vérifient et publient ce dépôt.
+Une version commence par une demande de tirage qui change `release.current-version` dans `.github/project.yml`.
+Cette demande règle chaque POM sur la version et donne à `CHANGELOG.md` sa section.
+Le flux `pre-release` la vérifie, et `release-prepare` vérifie de nouveau `main` après la fusion.
+Une personne pousse ensuite une étiquette annotée et signée `vX.Y.Z`, comme le demande VCS-106.
+L’étiquette lance les flux de travail `release-perform`, `native` et `container`.
+
+`release-perform` signe et regroupe les modules publiés, puis atteste le paquet, la nomenclature agrégée et le document OpenVEX.
+Il reconstruit à partir de l’étiquette, compare avec `artifact:compare` et crée la version GitHub.
+Il ne publie jamais `app`, la capacité `notice` sous `app/notice` ni `docs`.
+Après la publication, une demande de tirage règle les POM sur `release.next-version`.
+
+L’étape Maven Central ne s’exécute que si la variable de dépôt `CENTRAL_NAMESPACE_VERIFIED` vaut `true`.
+Tant que le portail Central n’a pas vérifié l’espace de noms `org.fpsot`, le flux saute cette tâche.
+Quand la variable vaut `true`, une personne relance toutes les tâches de l’exécution de l’étiquette.
+Les environnements `release` et `central` détiennent les secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `CENTRAL_USERNAME` et `CENTRAL_TOKEN`.
 
 ## Licence
 
