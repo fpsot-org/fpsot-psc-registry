@@ -16,7 +16,8 @@ public final class Commitment {
      * Returns the SHA-256 digest of the salt followed by the canonical bytes.
      *
      * @param salt the salt of the filing, kept apart from it
-     * @param canonical the sealed bytes, here {@link Canonical#bytes(Object)} of the filing
+     * @param canonical the sealed bytes: {@link Canonical#bytes(Object)} of the filing record, taken when the register
+     *        received it and stored; never the raw bytes of the request, under the contract of {@link Canonical}
      * @return the commitment
      */
     public static Sha256Digest of(byte[] salt, byte[] canonical) {

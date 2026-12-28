@@ -50,8 +50,11 @@ final class Yaml {
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("not a valid YAML document: " + e.getMessage(), e);
         }
+        if (document == null) {
+            throw new IllegalArgumentException("the YAML document is empty, not a " + type.getSimpleName());
+        }
         try {
-            return Canonical.mapper().convertValue(document, type);
+            return Canonical.convert(document, type);
         } catch (IllegalArgumentException e) {
             Throwable cause = e.getCause() instanceof JacksonException j ? j : e;
             throw new IllegalArgumentException("not a " + type.getSimpleName() + ": " + cause.getMessage(), e);

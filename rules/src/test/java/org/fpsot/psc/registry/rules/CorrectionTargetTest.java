@@ -41,7 +41,7 @@ class CorrectionTargetTest {
         node.put("corrects", target);
         node.put("sequence", sequence);
         try {
-            return Canonical.mapper().treeToValue(node, Filing.class);
+            return Canonical.reader().treeToValue(node, Filing.class);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
@@ -117,7 +117,7 @@ class CorrectionTargetTest {
         node.put("corrects", transfer.id());
         node.remove("sequence");
         node.put("processingStatus", "received");
-        Filing pending = Canonical.mapper().treeToValue(node, Filing.class);
+        Filing pending = Canonical.reader().treeToValue(node, Filing.class);
         assertEquals(new Accepted(), CorrectionCheck.check(pending, Optional.of(transfer), Map.of()));
     }
 }

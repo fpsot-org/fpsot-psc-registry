@@ -68,6 +68,13 @@ class LoaderTest {
                 () -> PackLoader.load(new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8))));
     }
 
+    @Test
+    void emptyDocumentIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> PackLoader.load(new ByteArrayInputStream("# nothing\n".getBytes(StandardCharsets.UTF_8))));
+        assertThrows(IllegalArgumentException.class, () -> ProfileLoader.load(new ByteArrayInputStream(new byte[0])));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = { "packs/pleasure-craft.yaml", "profiles/core.yaml", "profiles/ca-federal.yaml",
             "profiles/ca-qc.yaml" })

@@ -43,7 +43,7 @@ class DefaultRulesTest {
         Filing transfer;
         try (InputStream in = getClass().getClassLoader()
                 .getResourceAsStream("fixtures/pleasure-craft/filings/02-ownership-transfer.json")) {
-            transfer = Canonical.mapper().readValue(in, Filing.class);
+            transfer = Canonical.reader().readValue(in, Filing.class);
         }
         assertEquals(Optional.empty(), new DefaultEligibilityRule().refusal(transfer, register));
     }

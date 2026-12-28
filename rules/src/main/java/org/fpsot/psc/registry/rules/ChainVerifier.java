@@ -63,6 +63,8 @@ public final class ChainVerifier {
     private final Map<String, byte[]> salts;
     private final Map<String, Filing> filings = new HashMap<>();
     private final List<LogShard> log;
+    private final Map<String, byte[]> sealed = new HashMap<>();
+    private final List<String> unreadable = new ArrayList<>();
 
     private ChainVerifier(List<ChainEntry> chain, List<Tombstone> tombstones, Map<String, byte[]> salts,
             List<Filing> filings, List<LogShard> log) {
@@ -102,7 +104,48 @@ public final class ChainVerifier {
      */
     public static List<CheckResult> verify(List<ChainEntry> chain, List<Tombstone> tombstones,
             Map<String, byte[]> salts, List<Filing> filings, List<LogShard> log) {
-        ChainVerifier v = new ChainVerifier(chain, tombstones, salts, filings, log);
+        return new ChainVerifier(chain, tombstones, salts, filings, log).run();
+    }
+
+    /**
+     * Verifies a chain against its log series from the sealed bytes that the register stored.
+     *
+     * <p>
+     * The commitment point hashes the stored bytes as they are; the other points read each filing from them. Bytes
+     * that are not a filing, or a filing of another id, fail the commitment point.
+     *
+     * @param chain the chain entries of the register
+     * @param tombstones the tombstones of the destroyed filings
+     * @param salts the salts of the filings that still have their content, by filing id
+     * @param sealedBytes the sealed bytes of the filings that still have their content, by filing id
+     * @param log the shards of the log series of the register, oldest first
+     * @return nine results, in the order of {@link #CHECKS}
+     */
+    public static List<CheckResult> verifySealed(List<ChainEntry> chain, List<Tombstone> tombstones,
+            Map<String, byte[]> salts, Map<String, byte[]> sealedBytes, List<LogShard> log) {
+        List<Filing> read = new ArrayList<>();
+        List<String> unreadable = new ArrayList<>();
+        Map<String, byte[]> sealed = sealedBytes == null ? Map.of() : sealedBytes;
+        for (Map.Entry<String, byte[]> e : sealed.entrySet()) {
+            try {
+                Filing f = Canonical.read(e.getValue(), Filing.class);
+                if (f.id().equals(e.getKey())) {
+                    read.add(f);
+                } else {
+                    unreadable.add("the sealed bytes of filing " + e.getKey() + " hold filing " + f.id());
+                }
+            } catch (RuntimeException x) {
+                unreadable.add("the sealed bytes of filing " + e.getKey() + " are not a filing: " + x.getMessage());
+            }
+        }
+        ChainVerifier v = new ChainVerifier(chain, tombstones, salts, read, log);
+        read.forEach(f -> v.sealed.put(f.id(), sealed.get(f.id())));
+        v.unreadable.addAll(unreadable);
+        return v.run();
+    }
+
+    private List<CheckResult> run() {
+        ChainVerifier v = this;
         List<CheckResult> results = new ArrayList<>(CHECKS.size());
         results.add(run(SEQUENCE_GAPLESS, v::sequenceGapless, "the sequences run from 1 with no gap"));
         results.add(run(PREVIOUS_COMMITMENT, v::previousCommitment,
@@ -214,6 +257,7 @@ public final class ChainVerifier {
 
     // 3. Each filing that still has its content gives back its commitment.
     private void commitmentRecomputes(List<String> failures) {
+        failures.addAll(unreadable);
         for (ChainEntry e : entries.values()) {
             Filing f = filings.get(e.filingId());
             if (f == null) {
@@ -222,7 +266,8 @@ public final class ChainVerifier {
             byte[] salt = salts.get(f.id());
             if (salt == null) {
                 failures.add("the salt of filing " + f.id() + " is missing");
-            } else if (!Commitment.of(salt, Canonical.bytes(f)).hex().equals(e.commitment())) {
+            } else if (!Commitment.of(salt, sealed.containsKey(f.id()) ? sealed.get(f.id()) : Canonical.bytes(f)).hex()
+                    .equals(e.commitment())) {
                 failures.add("the commitment of sequence " + e.sequence() + " does not match the filing and its salt");
             }
         }
@@ -267,7 +312,12 @@ public final class ChainVerifier {
             if (t.category() == FilingCategory.CORRECTION && t.corrects() == null) {
                 failures.add("the tombstone of correction " + t.filingId() + " must keep the corrected filing");
             }
-            if (!destroyedBy.containsKey(t.filingId()) && !filings.containsKey(t.destroyedByFiling())) {
+            Filing by = filings.get(t.destroyedByFiling());
+            if (by != null) {
+                if (!by.destroys().contains(t.filingId())) {
+                    failures.add("destruction filing " + by.id() + " does not list tombstone " + t.filingId());
+                }
+            } else if (!destroyedBy.containsKey(t.filingId())) {
                 failures.add("tombstone " + t.filingId() + " names destruction filing " + t.destroyedByFiling()
                         + ", which is not given");
             }
@@ -325,6 +375,7 @@ public final class ChainVerifier {
     private void leavesMatchChain(List<String> failures) {
         Map<String, Integer> count = new HashMap<>();
         chainCommitments().forEach(c -> count.merge(c, 1, Integer::sum));
+        Set<String> leaves = Set.copyOf(allLeaves());
         allLeaves().forEach(l -> count.merge(l, -1, Integer::sum));
         count.forEach((commitment, n) -> {
             if (n > 0) {
@@ -334,7 +385,7 @@ public final class ChainVerifier {
             }
         });
         for (Tombstone t : tombstones.values()) {
-            if (!count.containsKey(t.commitment())) {
+            if (!leaves.contains(t.commitment())) {
                 failures.add("the commitment of tombstone " + t.filingId() + " is not a leaf");
             }
         }

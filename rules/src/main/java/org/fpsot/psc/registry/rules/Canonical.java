@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.rules;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -25,6 +27,13 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
  * ensure_ascii=False)}. A record leaves out a null component and an empty list, because a list of the model is never
  * null and the JSON of the specification leaves an empty list out. A map or a JSON tree keeps its nulls and its empty
  * lists, as Python does.
+ *
+ * <p>
+ * Sealed-bytes contract: a register seals {@code Canonical.bytes(record)} of the filing record when it receives the
+ * filing, and stores those bytes. It never hashes the raw bytes of a request. Two requests that differ only by an
+ * explicit empty list, an explicit {@code null} or another spelling of an instant, such as {@code .000Z} or
+ * {@code +00:00}, read into the same record and so give the same sealed bytes. A verifier checks the stored bytes with
+ * {@link ChainVerifier#verifySealed}.
  */
 public final class Canonical {
 
@@ -43,20 +52,36 @@ public final class Canonical {
                             JsonInclude.Include.NON_EMPTY)))
             .build();
 
+    private static final ObjectReader READER = MAPPER.reader();
+
     private Canonical() {
     }
 
     /**
-     * Returns a mapper that reads and writes the records of the model as the JSON of the specification.
+     * Returns a reader of the records of the model from the JSON of the specification.
      *
      * <p>
-     * It reads an asset as the class that {@link AssetKinds} gives its {@code assetKind}. The caller must not change
-     * its configuration; {@link ObjectMapper#copy()} gives a copy to change.
+     * It reads an asset as the class that {@link AssetKinds} gives its {@code assetKind}, and refuses an unknown key.
+     * The reader is immutable; writing goes through {@link #bytes(Object)} only.
      *
-     * @return the shared mapper
+     * @return the shared reader
      */
-    public static ObjectMapper mapper() {
-        return MAPPER;
+    public static ObjectReader reader() {
+        return READER;
+    }
+
+    /** Reads a record from JSON bytes; any failure becomes an {@link IllegalArgumentException}. */
+    static <T> T read(byte[] json, Class<T> type) {
+        try {
+            return READER.readValue(json, type);
+        } catch (IOException e) {
+            throw new IllegalArgumentException(e.getMessage(), e);
+        }
+    }
+
+    /** Converts a YAML or JSON value tree of plain maps and lists into a record, for the loaders. */
+    static <T> T convert(Object value, Class<T> type) {
+        return MAPPER.convertValue(value, type);
     }
 
     /**

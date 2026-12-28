@@ -13,7 +13,7 @@ import org.fpsot.psc.registry.model.PleasureCraft;
  * Maps the asset kind of a domain pack to the Java class that holds its assets.
  *
  * <p>
- * The reader of {@link Canonical#mapper()} reads an {@link Asset} as the class of its {@code assetKind}. The kind
+ * The reader of {@link Canonical#reader()} reads an {@link Asset} as the class of its {@code assetKind}. The kind
  * {@code pleasure-craft} is known from the start; a pack in another jar registers its own kinds.
  */
 public final class AssetKinds {

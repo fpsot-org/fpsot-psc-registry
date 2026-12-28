@@ -28,7 +28,7 @@ final class Fixtures {
 
     static JsonNode tree(String path) {
         try {
-            return Canonical.mapper().readTree(TestResources.bytes(ROOT + path));
+            return Canonical.reader().readTree(TestResources.bytes(ROOT + path));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -36,7 +36,7 @@ final class Fixtures {
 
     static <T> T read(String path, Class<T> type) {
         try {
-            return Canonical.mapper().readValue(TestResources.bytes(ROOT + path), type);
+            return Canonical.reader().readValue(TestResources.bytes(ROOT + path), type);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

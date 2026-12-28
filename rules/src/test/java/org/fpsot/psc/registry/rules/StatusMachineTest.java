@@ -49,14 +49,23 @@ class StatusMachineTest {
     }
 
     @Test
-    void paymentAndReviewLeavePendingOnlyForAValueOfThePack() {
+    void paymentAndReviewMoveBetweenValuesOfThePackWhileProcessingIsOpen() {
         DomainPack pack = TestResources.pack();
-        assertTrue(FilingStatusMachine.canTransitionPayment(pack, "pending", "paid"));
-        assertTrue(FilingStatusMachine.canTransitionPayment(pack, "pending", "exempt"));
-        assertFalse(FilingStatusMachine.canTransitionPayment(pack, "paid", "pending"));
-        assertFalse(FilingStatusMachine.canTransitionPayment(pack, "pending", "approved"));
-        assertTrue(FilingStatusMachine.canTransitionReview(pack, "pending", "refused"));
-        assertFalse(FilingStatusMachine.canTransitionReview(pack, "approved", "refused"));
-        assertFalse(FilingStatusMachine.canTransitionReview(pack, "pending", "paid"));
+        assertTrue(FilingStatusMachine.canTransitionPayment(pack, RECEIVED, "pending", "paid"));
+        assertTrue(FilingStatusMachine.canTransitionPayment(pack, IN_PROGRESS, "paid", "pending"));
+        assertTrue(FilingStatusMachine.canTransitionPayment(pack, RECEIVED, "not-required", "exempt"));
+        assertFalse(FilingStatusMachine.canTransitionPayment(pack, RECEIVED, "pending", "approved"));
+        assertFalse(FilingStatusMachine.canTransitionPayment(pack, RECEIVED, "paid", "paid"));
+        assertTrue(FilingStatusMachine.canTransitionReview(pack, IN_PROGRESS, "approved", "refused"));
+        assertFalse(FilingStatusMachine.canTransitionReview(pack, RECEIVED, "pending", "paid"));
+    }
+
+    @Test
+    void paymentAndReviewFreezeOnceProcessingIsFinal() {
+        DomainPack pack = TestResources.pack();
+        for (ProcessingStatus status : FilingStatusMachine.FINAL) {
+            assertFalse(FilingStatusMachine.canTransitionPayment(pack, status, "pending", "paid"), status.code());
+            assertFalse(FilingStatusMachine.canTransitionReview(pack, status, "pending", "approved"), status.code());
+        }
     }
 }
