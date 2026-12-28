@@ -307,10 +307,12 @@ The Maven profile `native` of the assembly builds the executable in a container,
 The builder is `quay.io/quarkus/ubi9-quarkus-mandrel-builder-image`, pinned by digest under COD-209.
 Its digest is `sha256:cbceaaeb4d048a7ae67137a111a0e5573fdd8d2b3f2c035df2a92ad487e038f4`, the tag `jdk-25` on 2026-12-27.
 It runs Mandrel 25.0.5.1-Final on JDK 25.0.5.1.
+The POM and `application.properties` are the source of truth for the pinned digests on this page.
 
 The profile sets `quarkus.native.march=compatibility` under CAP-605.
 It caps the build at `--parallelism=8` and `quarkus.native.native-image-xmx=6g`, under COD-209.
-It adds `-J-XX:TieredStopAtLevel=1` and `-H:BuildOutputJSONFile=native-build-output.json`.
+It adds `-J-XX:TieredStopAtLevel=1`.
+Quarkus itself asks `native-image` for the build output JSON, `<app>-runner-build-output-stats.json`.
 The full argument line is in the build record below.
 
 === The integration tests against the executable
@@ -343,10 +345,15 @@ Each test class starts the executable against one PostgreSQL 18 container.
 |`RemoteModeNoUrlIT` |1 skipped |Remote build only.
 |===
 
-The executable started in 0.10 to 0.13 seconds in each test.
-The whole command took 3 minutes 15 seconds, and `native-image` took 63 seconds of it.
-The peak resident memory of `native-image` was 5.18 GB.
-The executable is 102,087,736 bytes.
+The executable started in 0.11 to 0.30 seconds in each test.
+The whole command took 3 minutes 10 seconds, and `native-image` took 63 seconds of it.
+The peak resident memory of `native-image` was 5.12 GB.
+The executable is 102,083,640 bytes.
+
+The remote build ran natively too, with `-Dfpsot.app.mode=remote` added to the command.
+Its executable holds the client module, and the server of the tests is the JVM test image.
+`RemoteModeIT`, `RemoteModeNoUrlIT`, `CompositionIT` and the remote Cucumber scenarios passed: 8 tests, none failed.
+The file `remote-run.txt` of the build record holds the counts and timings.
 
 The first native build failed in the analysis phase.
 Three classes held a static `SecureRandom`, and Quarkus initializes application classes at build time.
@@ -366,13 +373,16 @@ CAP-606 asks for a build record of a native release.
 The record of this build is under `attachments/native/0.1.0/`:
 
 * `native-image.args`: the arguments that Quarkus passed to `native-image`, one per line.
-* `native-build-output.json`: the build output of `native-image`.
+* `native-build-output.json`: the build output of `native-image`, from the file that Quarkus requests.
+* `remote-run.txt`: the native run of the remote build, with its test counts and timings.
 
 The JSON copy leaves out two fields that describe the build host: its total memory and its core count.
 The builder digest is above.
 Mandrel 25.0.5.1 offers no option for an embedded bill of materials, so the record holds none.
 The `quarkus-cyclonedx` extension writes a bill of materials of the executable instead.
 The executable is not reproducible, as CAP-606 expects.
+This local proof carries no provenance attestation under CAP-701.
+The release job of the continuous integration will produce it.
 
 === The container image
 
