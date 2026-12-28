@@ -29,3 +29,11 @@ The files under model/src/test/resources/fixtures/pleasure-craft/ are unchanged
 copies of examples/pleasure-craft/ of the FPSOT registry specification,
 https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0.
 License: Community-Spec-1.0, the license of that specification.
+
+The files under rules/src/main/resources/fpsot/registry/packs/ and
+rules/src/test/resources/spec/packs/ are unchanged copies of packs/ of the FPSOT
+registry specification, https://github.com/fpsot-org/fpsot-spec-registry, tag
+v0.2.0. The files under rules/src/main/resources/fpsot/registry/profiles/ and
+rules/src/test/resources/spec/profiles/ are unchanged copies of profiles/ of the
+same specification and tag. License: Community-Spec-1.0, the license of that
+specification.

@@ -73,6 +73,15 @@
             </manifestEntries>
           </archive>
         </configuration>
+        <executions>
+          <execution>
+            <!-- The fixtures under src/test/resources serve the tests of the rules module too. -->
+            <id>test-jar</id>
+            <goals>
+              <goal>test-jar</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
