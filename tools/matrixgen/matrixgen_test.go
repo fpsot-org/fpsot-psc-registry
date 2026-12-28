@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,5 +99,42 @@ func TestReplaceFailsWithoutMarkers(t *testing.T) {
 	}
 	if _, err := Replace(path, "x\n", false); err == nil {
 		t.Error("expected an error")
+	}
+}
+
+func TestReadFailsWithoutTheQuarkusVersion(t *testing.T) {
+	root := t.TempDir()
+	pom := `<project xmlns="http://maven.apache.org/POM/4.0.0"><artifactId>x</artifactId></project>`
+	if err := os.WriteFile(filepath.Join(root, "pom.xml"), []byte(pom), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(root); err == nil || !strings.Contains(err.Error(), "quarkus.platform.version") {
+		t.Errorf("expected an error that names quarkus.platform.version, got %v", err)
+	}
+}
+
+func TestRunExitCodes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "README.md")
+	stale := "<!-- matrixgen:begin -->\n| old |\n<!-- matrixgen:end -->\n"
+	if err := os.WriteFile(path, []byte(stale), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := run([]string{"-root", "testdata/reactor", "-replace", path, "-check"}, &out, &errOut); code != 1 {
+		t.Errorf("a stale table gave exit code %d, output %q", code, out.String())
+	}
+	if code := run([]string{"-root", "testdata/reactor", "-replace", path}, &out, &errOut); code != 0 {
+		t.Errorf("a write gave exit code %d: %s", code, errOut.String())
+	}
+	if code := run([]string{"-root", "testdata/reactor", "-replace", path, "-check"}, &out, &errOut); code != 0 {
+		t.Errorf("a fresh table gave exit code %d", code)
+	}
+	for _, args := range [][]string{{"-format", "pdf"}, {"-lang", "de"}, {"extra"}, {"-nosuchflag"}} {
+		if code := run(args, &out, &errOut); code != 2 {
+			t.Errorf("usage %v gave exit code %d", args, code)
+		}
+	}
+	if code := run([]string{"-root", t.TempDir()}, &out, &errOut); code != 2 {
+		t.Errorf("an unreadable reactor gave exit code %d", code)
 	}
 }

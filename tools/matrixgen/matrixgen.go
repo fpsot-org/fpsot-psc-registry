@@ -123,9 +123,11 @@ func Read(root string) (Reactor, error) {
 	if err != nil {
 		return r, err
 	}
-	if m := stream.FindStringSubmatch(parent.Properties["quarkus.platform.version"]); m != nil {
-		r.Stream = m[1]
+	m := stream.FindStringSubmatch(parent.Properties["quarkus.platform.version"])
+	if m == nil {
+		return r, errors.New("the root POM has no quarkus.platform.version of the form <major>.<minor>.<patch>")
 	}
+	r.Stream = m[1]
 	if r.Status, err = readStatus(root); err != nil {
 		return r, err
 	}
