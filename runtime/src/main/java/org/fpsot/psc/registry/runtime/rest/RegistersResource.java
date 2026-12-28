@@ -20,8 +20,11 @@ import org.fpsot.psc.registry.api.RegisterCode;
 import org.fpsot.psc.registry.runtime.RegistryCatalog;
 import org.fpsot.psc.registry.runtime.RegistryReads;
 
+import io.quarkus.arc.properties.IfBuildProperty;
+
 /** The public reads of a register: its bitemporal snapshot, its chain, its tombstones and its log. */
 @Path("/registry/v1/registers/{registerCode}")
+@IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
 public class RegistersResource {
 
     private final FilingService filings;

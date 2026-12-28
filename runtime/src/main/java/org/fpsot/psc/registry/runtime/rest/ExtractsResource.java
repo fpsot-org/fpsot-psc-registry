@@ -28,8 +28,11 @@ import org.fpsot.psc.registry.runtime.RegistryCatalog;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.quarkus.arc.properties.IfBuildProperty;
+
 /** The extracts of a register, each sealed and kept (REG-082). */
 @Path("/registry/v1/registers/{registerCode}/extracts")
+@IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
 public class ExtractsResource {
 
     private final FilingService filings;

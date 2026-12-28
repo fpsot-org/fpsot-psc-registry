@@ -10,8 +10,11 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 
+import io.quarkus.arc.properties.IfBuildProperty;
+
 /** Serves the OpenAPI document of the capability at its base path, by a redirect (CAP-404). */
 @Path("/registry/v1/openapi")
+@IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
 public class OpenApiRedirectResource {
 
     /** Creates the resource. */

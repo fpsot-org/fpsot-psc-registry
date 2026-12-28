@@ -41,12 +41,26 @@ final class RegistryTests {
      * @return the extension test
      */
     static QuarkusExtensionTest extension(Consumer<JavaArchive> archive) {
+        return extension("registry-base.properties", archive);
+    }
+
+    /**
+     * Returns an extension test of a remote-mode assembly, which configures no registry database at all.
+     *
+     * @param classes the test beans of the archive
+     * @return the extension test
+     */
+    static QuarkusExtensionTest remoteExtension(Class<?>... classes) {
+        return extension("registry-remote.properties", jar -> jar.addClasses(classes));
+    }
+
+    private static QuarkusExtensionTest extension(String configuration, Consumer<JavaArchive> archive) {
         return new QuarkusExtensionTest()
                 .withApplicationRoot(jar -> {
                     jar.addClasses(RegistryTests.class, NamedDecisions.class, Throwables.class);
                     archive.accept(jar);
                 })
-                .withConfigurationResource("registry-base.properties");
+                .withConfigurationResource(configuration);
     }
 
     /**

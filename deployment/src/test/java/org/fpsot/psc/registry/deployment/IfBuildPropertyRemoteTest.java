@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.deployment;
 
+import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,12 +39,14 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.test.QuarkusExtensionTest;
 
-/** CAP-206 and CAP-501: with {@code fpsot.registry.mode=remote} the embedded adapter is not built at all. */
+/**
+ * CAP-206, CAP-501 and CAP-507: with {@code fpsot.registry.mode=remote} the embedded adapter and the whole server side
+ * are not built: no REST route, no filter, no readiness check, no meters.
+ */
 class IfBuildPropertyRemoteTest {
 
     @RegisterExtension
-    static final QuarkusExtensionTest TEST = RegistryTests.extension(FakeRemote.class)
-            .overrideConfigKey("fpsot.registry.mode", "remote");
+    static final QuarkusExtensionTest TEST = RegistryTests.remoteExtension(FakeRemote.class);
 
     @Inject
     Instance<LocalFilingService> local;
@@ -59,6 +62,16 @@ class IfBuildPropertyRemoteTest {
     @Test
     void theRegistryHasNoLocalReadinessCheck() {
         assertFalse(RegistryTests.hasRegistryCheck(checks));
+    }
+
+    @Test
+    void theRemoteModeServesNoRegistryRoute() {
+        for (String path : List.of("/registry/v1/registers/pleasure-craft-licenses/chain", "/registry/v1/openapi",
+                "/registry/v1/filings/0190a5c4-0000-7000-8000-000000000001")) {
+            given().redirects().follow(false).when().get(path).then().statusCode(404);
+        }
+        given().contentType("application/json").header("Idempotency-Key", "EX-KEY-1").body("{}").when()
+                .post("/registry/v1/filings").then().statusCode(404);
     }
 
     @Test

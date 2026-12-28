@@ -111,12 +111,42 @@ jakarta.enterprise.inject.UnsatisfiedResolutionException: fpsot-psc-registry: no
 A `ValidationErrorBuildItem` cannot carry this message.
 ArC fails on the injection points before it reads such items.
 
+== Demonstration 3: one port embedded and remote
+
+This section is a placeholder until the reference assembly exists.
+The proof runs two processes.
+The embedded build runs as a container started by Testcontainers.
+The remote build holds the `notice` capability, which calls the registry through the client module.
+An earlier plan let one instance serve itself in remote mode; that plan is withdrawn.
+
 == Build properties and the mode
 
 `IfBuildPropertyTest` builds with no `fpsot.registry.mode`.
 The embedded adapter `LocalFilingService` is present, because it declares `enableIfMissing = true`.
 `IfBuildPropertyRemoteTest` builds with `fpsot.registry.mode=remote` and a test bean that stands for the client.
-The embedded adapter is then absent, and so is the readiness check of the capability.
+Remote mode holds no server side, under CAP-507.
+The embedded adapter, the REST resources, the idempotency filter, the readiness check and the meters are not built.
+Every path under `/registry/v1` answers 404.
+
+Remote mode needs no registry database either.
+The deployment module then defaults three run-time keys to `false`.
+They are `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` and `quarkus.flyway.registry.active`.
+The test configuration sets none of them, and has no JDBC URL.
+Without these defaults, the startup failed with this message.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: Unable to find datasource 'registry' for persistence unit 'registry': Bean is not active: SYNTHETIC bean [class=io.agroal.api.AgroalDataSource, id=<id>]
+----
+
+The assembly still declares the persistence unit `registry` with its package.
+Without that declaration, the entities of the runtime module join the default persistence unit.
+The startup then fails on the default datasource.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: Unable to find datasource '<default>' for persistence unit '<default>': Bean is not active: SYNTHETIC bean [class=io.agroal.api.AgroalDataSource, id=<id>]
+----
 
 `UnknownModeFailsBuildTest` builds with a typo in the mode.
 
@@ -154,8 +184,15 @@ io.quarkus.builder.BuildException: Build failure: Build failed due to errors
 	[error]: Build step io.quarkus.arc.deployment.ArcProcessor#generateResources threw an exception: jakarta.enterprise.inject.spi.DeploymentException: io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.clock=fixed is allowed in test and dev builds only
 ----
 
-The check sees the values that the build sees.
-A value given only at run time, such as an environment variable, escapes it.
+The build check sees the values that the build sees.
+A second check runs at startup, for a value given at run time only.
+`FixedClockRunTimeGuardTest` starts a production jar with the clock set by a system property.
+The startup fails, and the process exits with a nonzero code.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.clock=fixed is allowed in the test and dev profiles only
+----
 
 == Starting without a database
 

@@ -26,7 +26,8 @@ import io.smallrye.common.annotation.Identifier;
  * Each default is a {@code @DefaultBean} with an explicit {@code @Priority(1000)}, so that an adopter replaces it by a
  * bean of the same type and qualifier, or by an alternative. The beans that another capability might also expose carry
  * {@code @Identifier("registry")} (CAP-408). The filing service is the port that other capabilities call, so it stays
- * unqualified; it exists in embedded mode only, and the client module provides it in remote mode (CAP-501).
+ * unqualified; it exists in embedded mode only, and the client module provides it in remote mode (CAP-501). The meters
+ * exist in embedded mode only too: remote mode holds no server side (CAP-507).
  */
 @Dependent
 class RegistryProducers {
@@ -98,6 +99,7 @@ class RegistryProducers {
 
     @Produces
     @Singleton
+    @IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
     RegistryMetrics metrics(MeterRegistry registry) {
         return new RegistryMetrics(registry);
     }

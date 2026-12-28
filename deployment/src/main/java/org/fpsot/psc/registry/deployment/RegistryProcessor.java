@@ -29,6 +29,7 @@ import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.IndexDependencyBuildItem;
 import io.quarkus.deployment.builditem.LaunchModeBuildItem;
+import io.quarkus.deployment.builditem.RunTimeConfigurationDefaultBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBundleBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourcePatternsBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
@@ -65,6 +66,10 @@ public class RegistryProcessor {
 
     /** The run-time key of the clock, read at build time for the production guard only. */
     static final String CLOCK_KEY = "fpsot.registry.clock";
+
+    /** The run-time keys that remote mode defaults to {@code false}. */
+    static final List<String> REMOTE_INACTIVE_KEYS = List.of("quarkus.datasource.registry.active",
+            "quarkus.hibernate-orm.registry.active", "quarkus.flyway.registry.active");
 
     private static final String GROUP_ID = "org.fpsot.psc.registry";
 
@@ -128,7 +133,7 @@ public class RegistryProcessor {
      */
     @BuildStep
     UnremovableBeanBuildItem checkPortProvider(BeanDiscoveryFinishedBuildItem discovery) {
-        String mode = ConfigProvider.getConfig().getOptionalValue(MODE_KEY, String.class).orElse(EMBEDDED);
+        String mode = mode();
         if (!EMBEDDED.equals(mode) && !REMOTE.equals(mode)) {
             throw new ConfigurationException("fpsot.registry.mode must be embedded or remote, not " + mode,
                     Set.of(MODE_KEY));
@@ -151,6 +156,24 @@ public class RegistryProcessor {
     }
 
     /**
+     * In remote mode, defaults the run-time keys that deactivate the registry datasource, persistence unit and Flyway.
+     *
+     * <p>
+     * Remote mode holds no server side and no registry database (CAP-507), so an assembly need not set these keys.
+     * They are defaults: the configuration of the assembly still wins.
+     *
+     * @param defaults the run-time defaults
+     */
+    @BuildStep
+    void deactivateTheDatabaseInRemoteMode(BuildProducer<RunTimeConfigurationDefaultBuildItem> defaults) {
+        if (REMOTE.equals(mode())) {
+            for (String key : REMOTE_INACTIVE_KEYS) {
+                defaults.produce(new RunTimeConfigurationDefaultBuildItem(key, "false"));
+            }
+        }
+    }
+
+    /**
      * Fails a production build that sets a fixed clock.
      *
      * <p>
@@ -170,6 +193,10 @@ public class RegistryProcessor {
             errors.produce(new ValidationErrorBuildItem(
                     new ConfigurationException(FIXED_CLOCK_IN_PROD, Set.of(CLOCK_KEY))));
         }
+    }
+
+    private static String mode() {
+        return ConfigProvider.getConfig().getOptionalValue(MODE_KEY, String.class).orElse(EMBEDDED);
     }
 
     /**

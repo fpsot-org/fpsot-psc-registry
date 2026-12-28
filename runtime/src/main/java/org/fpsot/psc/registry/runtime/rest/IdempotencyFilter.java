@@ -11,6 +11,8 @@ import jakarta.ws.rs.ext.Provider;
 
 import org.fpsot.psc.registry.api.IdempotencyKey;
 
+import io.quarkus.arc.properties.IfBuildProperty;
+
 /**
  * Refuses a write of the registry API that has no valid {@code Idempotency-Key} header, with a 400 problem (API-060,
  * CAP-503).
@@ -22,6 +24,7 @@ import org.fpsot.psc.registry.api.IdempotencyKey;
 @Provider
 @IdempotencyKeyRequired
 @Priority(Priorities.HEADER_DECORATOR)
+@IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
 public class IdempotencyFilter implements ContainerRequestFilter {
 
     /** Creates the filter. */

@@ -30,8 +30,11 @@ import org.fpsot.psc.registry.api.IdempotencyKey;
 import org.fpsot.psc.registry.api.SubmitResult;
 import org.fpsot.psc.registry.api.WithdrawResult;
 
+import io.quarkus.arc.properties.IfBuildProperty;
+
 /** The filings of the registers: submission, reading, completion and withdrawal (REG-104: no DELETE). */
 @Path("/registry/v1/filings")
+@IfBuildProperty(name = "fpsot.registry.mode", stringValue = "embedded", enableIfMissing = true)
 public class FilingsResource {
 
     /** The base path of a filing, for the Location header. */
