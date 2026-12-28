@@ -10,10 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.fpsot.psc.registry.api.RegistryUnavailableException;
 import org.fpsot.psc.registry.model.Asset;
 import org.fpsot.psc.registry.model.Extensions;
 import org.fpsot.psc.registry.model.MultilingualText;
-import org.fpsot.psc.registry.model.PleasureCraft;
+import org.fpsot.psc.registry.model.kinds.AssetKinds;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -44,17 +45,14 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
  * <p>
  * Enumerations are their {@code code()}. Instants are ISO-8601 timestamps in UTC. A {@code null} member and an empty
  * list or set are left out. The extra members of {@link Extensions} and {@link MultilingualText} sit beside the
- * declared ones, and an {@link Asset} is read as the class of its {@code assetKind}. The mapper is private to the
+ * declared ones, and an {@link Asset} is read as the class that {@link AssetKinds} gives its {@code assetKind}. The mapper is
+ * private to the
  * client, so the client changes nothing in the JSON mapper that an assembly shares.
  *
  * <p>
  * The reader ignores a member it does not know, so that a newer server stays readable.
  */
 final class ClientJson {
-
-    /** The asset kinds that the client reads; the registry knows the same kinds. */
-    private static final Map<String, Class<? extends Asset>> ASSET_KINDS = Map.of("pleasure-craft",
-            PleasureCraft.class);
 
     private static final ObjectMapper MAPPER = JsonMapper.builder()
             .addModule(new JavaTimeModule())
@@ -273,7 +271,7 @@ final class ClientJson {
         public Asset deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
             ObjectNode node = p.readValueAsTree();
             String kind = node.path("assetKind").asText(null);
-            Class<? extends Asset> type = kind == null ? null : ASSET_KINDS.get(kind);
+            Class<? extends Asset> type = AssetKinds.lookup(kind).orElse(null);
             if (type == null) {
                 return ctxt.reportInputMismatch(Asset.class, "the client knows no asset kind %s", kind);
             }

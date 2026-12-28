@@ -10,10 +10,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
+import java.util.regex.Pattern;
 
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 
+import org.fpsot.psc.registry.api.ProblemMembers;
 import org.fpsot.psc.registry.api.RefusalReason;
 import org.fpsot.psc.registry.rules.Canonical;
 import org.fpsot.psc.registry.runtime.IdempotencyKeyInFlightException;
@@ -33,6 +35,8 @@ public final class ProblemMapper {
     /** The media type of a problem. */
     public static final String PROBLEM_JSON = "application/problem+json";
 
+    private static final Pattern FILING_ID = Pattern
+            .compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
     private static final Logger LOG = Logger.getLogger(ProblemMapper.class);
     private static final String BUNDLE = "org.fpsot.psc.registry.runtime.rest.messages";
     private static final ResourceBundle.Control NO_FALLBACK = ResourceBundle.Control
@@ -86,6 +90,21 @@ public final class ProblemMapper {
      * @return the response, with the media type {@code application/problem+json}
      */
     public static Response problem(Problem problem, String detail, List<String> errors, List<Locale> acceptable) {
+        return problem(problem, detail, errors, Map.of(), acceptable);
+    }
+
+    /**
+     * Builds a problem response with structured members, such as {@link ProblemMembers#REASON}.
+     *
+     * @param problem the problem type
+     * @param detail what went wrong this time
+     * @param errors the rules that the request breaks, or an empty list
+     * @param members the extension members, by the names of {@link ProblemMembers}
+     * @param acceptable the languages that the client accepts
+     * @return the response, with the media type {@code application/problem+json}
+     */
+    public static Response problem(Problem problem, String detail, List<String> errors, Map<String, String> members,
+            List<Locale> acceptable) {
         Locale language = language(acceptable);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("type", problem.type().toString());
@@ -95,8 +114,9 @@ public final class ProblemMapper {
             body.put("detail", detail);
         }
         if (!errors.isEmpty()) {
-            body.put("errors", errors);
+            body.put(ProblemMembers.ERRORS, errors);
         }
+        body.putAll(members);
         return Response.status(problem.status()).type(PROBLEM_JSON).header(HttpHeaders.CONTENT_LANGUAGE,
                 language.getLanguage()).entity(Canonical.bytes(body)).build();
     }
@@ -116,6 +136,26 @@ public final class ProblemMapper {
     }
 
     /**
+     * Returns the members of a refusal.
+     *
+     * @param reason the reason of the refusal
+     * @return the member {@link ProblemMembers#REASON}
+     */
+    public static Map<String, String> members(RefusalReason reason) {
+        return Map.of(ProblemMembers.REASON, reason.code());
+    }
+
+    /**
+     * Returns the member that names the first filing of an idempotency key, when the id is a filing id.
+     *
+     * @param id the id that the key first wrote: a filing id, or the code of a register for a search or an extract
+     * @return the member {@link ProblemMembers#FIRST_FILING_ID}, or no member
+     */
+    public static Map<String, String> firstFiling(String id) {
+        return id != null && FILING_ID.matcher(id).matches() ? Map.of(ProblemMembers.FIRST_FILING_ID, id) : Map.of();
+    }
+
+    /**
      * Turns an exception of a resource of the capability into a problem response.
      *
      * @param error the exception
@@ -125,9 +165,9 @@ public final class ProblemMapper {
     public static Response toResponse(Throwable error, List<Locale> acceptable) {
         return switch (error) {
             case IdempotencyKeyReusedException e -> problem(Problem.IDEMPOTENCY_KEY_REUSED, e.getMessage(), List.of(),
-                    acceptable);
+                    firstFiling(e.firstId()), acceptable);
             case IdempotencyKeyInFlightException e -> problem(Problem.IDEMPOTENCY_KEY_IN_USE, e.getMessage(),
-                    List.of(), acceptable);
+                    List.of(), firstFiling(e.firstId()), acceptable);
             case IOException e -> problem(Problem.MALFORMED_REQUEST, e.getMessage(), List.of(), acceptable);
             case UncheckedIOException e -> problem(Problem.MALFORMED_REQUEST, e.getMessage(), List.of(), acceptable);
             case DateTimeParseException e -> problem(Problem.INVALID_PARAMETER, e.getMessage(), List.of(),

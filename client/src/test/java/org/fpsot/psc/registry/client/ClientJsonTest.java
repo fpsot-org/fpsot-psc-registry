@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,7 @@ import java.util.Set;
 
 import org.fpsot.psc.registry.api.Actor;
 import org.fpsot.psc.registry.api.CompletionRequest;
+import org.fpsot.psc.registry.model.Asset;
 import org.fpsot.psc.registry.model.ChainEntry;
 import org.fpsot.psc.registry.model.Extract;
 import org.fpsot.psc.registry.model.Filing;
@@ -20,6 +22,7 @@ import org.fpsot.psc.registry.model.ProcessingStatus;
 import org.fpsot.psc.registry.model.SearchRecord;
 import org.fpsot.psc.registry.model.StateSnapshot;
 import org.fpsot.psc.registry.model.Tombstone;
+import org.fpsot.psc.registry.model.kinds.AssetKinds;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
@@ -42,6 +45,16 @@ class ClientJsonTest {
     void anAssetIsReadAsItsKind() {
         Filing correction = ClientJson.read(Fixtures.filing("05-filing-correction"), Filing.class);
         assertTrue(correction.changes().opens().assets().get(0) instanceof PleasureCraft);
+    }
+
+    @Test
+    void anAssetKindRegisteredByAPackIsReadAsItsClass() {
+        AssetKinds.register("ex-client-kind", PleasureCraft.class);
+        JsonNode asset = Fixtures.tree(Fixtures.filing("05-filing-correction")).path("changes").path("opens")
+                .path("assets").get(0);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) asset).put("assetKind", "ex-client-kind");
+        Asset read = ClientJson.read(Fixtures.bytes(asset), Asset.class);
+        assertEquals("ex-client-kind", assertInstanceOf(PleasureCraft.class, read).assetKind());
     }
 
     @Test

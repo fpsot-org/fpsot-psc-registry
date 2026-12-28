@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import jakarta.ws.rs.core.Response;
 
+import org.fpsot.psc.registry.api.ProblemMembers;
 import org.fpsot.psc.registry.api.RefusalReason;
 import org.fpsot.psc.registry.runtime.IdempotencyKeyInFlightException;
 import org.fpsot.psc.registry.runtime.IdempotencyKeyReusedException;
@@ -74,6 +76,25 @@ class ProblemMapperTest {
         assertEquals(Problem.FORBIDDEN, ProblemMapper.of(RefusalReason.FORBIDDEN));
         assertEquals(Problem.CONFLICT, ProblemMapper.of(RefusalReason.FINAL_STATUS));
         assertEquals(Problem.CONFLICT, ProblemMapper.of(RefusalReason.INVALID_TRANSITION));
+    }
+
+    @Test
+    void aProblemCarriesItsStructuredMembers() {
+        Response r = ProblemMapper.problem(Problem.CONFLICT, "filing x is already completed", List.of(),
+                Map.of(ProblemMembers.REASON, RefusalReason.FINAL_STATUS.code()), List.of(Locale.ENGLISH));
+        assertTrue(text(r).contains("\"reason\":\"final-status\""), text(r));
+    }
+
+    @Test
+    void theIdempotencyExceptionsNameTheFirstFilingOnlyWhenTheyHaveOne() {
+        String id = "019a1b2c-3d4e-7f05-8a05-000000000502";
+        assertTrue(text(ProblemMapper.toResponse(new IdempotencyKeyReusedException(id), List.of()))
+                .contains("\"firstFilingId\":\"" + id + "\""));
+        assertTrue(text(ProblemMapper.toResponse(new IdempotencyKeyInFlightException(id), List.of()))
+                .contains("\"firstFilingId\":\"" + id + "\""));
+        String register = text(ProblemMapper.toResponse(new IdempotencyKeyInFlightException("pleasure-craft-licenses"),
+                List.of()));
+        assertTrue(!register.contains("firstFilingId"), register);
     }
 
     private record Body(String title) {

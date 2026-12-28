@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-package org.fpsot.psc.registry.client;
+package org.fpsot.psc.registry.api;
 
 import java.util.List;
 
 /**
- * The registry answered a call with a problem that the port has no result for, such as a reused idempotency key on a
- * completion or an unknown register.
+ * A {@link FilingService} refused a call for a problem of the request that the operation has no result for, such as an
+ * idempotency key reused on a completion or an unknown register.
  *
  * <p>
- * The problem comes from the request, not from the registry, so the remote adapter neither retries the call nor counts
- * it as a failure of its circuit breaker.
+ * Any implementation of the port may throw it, in either mode. The remote adapter throws it for such a problem answer
+ * of the REST API, and neither retries the call nor counts it as a failure of its circuit breaker.
  */
 public final class RegistryProblemException extends RuntimeException {
 
@@ -50,7 +50,7 @@ public final class RegistryProblemException extends RuntimeException {
     /**
      * Returns the name of the problem type.
      *
-     * @return a name of {@link org.fpsot.psc.registry.api.ProblemTypes}, or {@code null} for another type
+     * @return a name of {@link ProblemTypes}, or {@code null} for another type
      */
     public String type() {
         return type;

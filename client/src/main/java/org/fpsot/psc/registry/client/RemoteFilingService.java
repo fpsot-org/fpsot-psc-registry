@@ -9,8 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
@@ -30,9 +28,12 @@ import org.fpsot.psc.registry.api.FilingRequest;
 import org.fpsot.psc.registry.api.FilingService;
 import org.fpsot.psc.registry.api.FilingView;
 import org.fpsot.psc.registry.api.IdempotencyKey;
+import org.fpsot.psc.registry.api.ProblemMembers;
 import org.fpsot.psc.registry.api.ProblemTypes;
 import org.fpsot.psc.registry.api.RefusalReason;
 import org.fpsot.psc.registry.api.RegisterCode;
+import org.fpsot.psc.registry.api.RegistryProblemException;
+import org.fpsot.psc.registry.api.RegistryUnavailableException;
 import org.fpsot.psc.registry.api.SearchRequest;
 import org.fpsot.psc.registry.api.SubmitResult;
 import org.fpsot.psc.registry.api.WithdrawResult;
@@ -86,8 +87,6 @@ public class RemoteFilingService implements FilingService {
     static final long CALL_TIMEOUT_SECONDS = 50;
 
     private static final Logger LOG = Logger.getLogger(RemoteFilingService.class);
-    private static final Pattern UUID = Pattern
-            .compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
     private static final TypeReference<List<ChainEntry>> CHAIN = new TypeReference<>() {
     };
 
@@ -124,10 +123,9 @@ public class RemoteFilingService implements FilingService {
         if (a.status() == 200) {
             Filing filing = a.read(Filing.class);
             if (filing.processingStatus() == ProcessingStatus.REJECTED) {
-                // The body is the filing; the reason of a rejection that the rules decided is not part of it.
-                String reason = request.reason() == null || request.reason().isBlank() ? "rejected by the registry"
-                        : request.reason();
-                return new CompletionResult.Rejected(filing, reason);
+                // The body is the filing plus the reason of the rejection, which the rules may have decided.
+                return new CompletionResult.Rejected(filing,
+                        a.tree().path(ProblemMembers.REJECTION_REASON).asText("rejected"));
             }
             return new CompletionResult.Completed(filing);
         }
@@ -283,7 +281,7 @@ public class RemoteFilingService implements FilingService {
 
         List<String> errors() {
             List<String> errors = new ArrayList<>();
-            tree().path("errors").forEach(e -> errors.add(e.asText()));
+            tree().path(ProblemMembers.ERRORS).forEach(e -> errors.add(e.asText()));
             return errors;
         }
 
@@ -293,23 +291,31 @@ public class RemoteFilingService implements FilingService {
             return errors.isEmpty() ? List.of(detail()) : errors;
         }
 
-        /** The filing id that the detail of an idempotency problem names, or an empty string. */
+        /** The member {@link ProblemMembers#FIRST_FILING_ID} of an idempotency problem, or an empty string. */
         String filingId() {
-            Matcher m = UUID.matcher(detail());
-            return m.find() ? m.group() : "";
+            return tree().path(ProblemMembers.FIRST_FILING_ID).asText("");
         }
 
         /**
-         * The refusal of a completion or a withdrawal. The API answers both a final status and an invalid transition
-         * with 409 {@code conflict}, so the client reads both as {@link RefusalReason#INVALID_TRANSITION}.
+         * The refusal of a completion or a withdrawal, from the member {@link ProblemMembers#REASON}. A 409
+         * {@code conflict} is a final status or an invalid transition; only the member tells them apart.
          */
         RefusalReason refusal() {
-            return switch (status) {
-                case 404 -> RefusalReason.NOT_FOUND;
-                case 403 -> RefusalReason.FORBIDDEN;
-                case 409 -> is(ProblemTypes.CONFLICT) ? RefusalReason.INVALID_TRANSITION : unexpected();
-                default -> unexpected();
+            boolean refusal = switch (status) {
+                case 404 -> is(ProblemTypes.NOT_FOUND);
+                case 403 -> is(ProblemTypes.FORBIDDEN);
+                case 409 -> is(ProblemTypes.CONFLICT);
+                default -> false;
             };
+            String code = tree().path(ProblemMembers.REASON).asText(null);
+            if (!refusal || code == null) {
+                return unexpected();
+            }
+            try {
+                return RefusalReason.fromCode(code);
+            } catch (IllegalArgumentException e) {
+                throw new RegistryUnavailableException(status, "the registry answered an unknown refusal " + code, e);
+            }
         }
 
         /** Throws the problem of an answer that the operation has no result for. */

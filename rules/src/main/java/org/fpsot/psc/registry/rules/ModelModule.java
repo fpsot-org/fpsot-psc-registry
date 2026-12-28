@@ -10,6 +10,7 @@ import java.util.Map;
 import org.fpsot.psc.registry.model.Asset;
 import org.fpsot.psc.registry.model.Extensions;
 import org.fpsot.psc.registry.model.MultilingualText;
+import org.fpsot.psc.registry.model.kinds.AssetKinds;
 
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;

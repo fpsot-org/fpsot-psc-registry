@@ -29,8 +29,11 @@ import org.fpsot.psc.registry.api.FilingService;
 import org.fpsot.psc.registry.api.FilingView;
 import org.fpsot.psc.registry.api.IdempotencyKey;
 import org.fpsot.psc.registry.api.Idempotent;
+import org.fpsot.psc.registry.api.ProblemMembers;
 import org.fpsot.psc.registry.api.RefusalReason;
 import org.fpsot.psc.registry.api.RegisterCode;
+import org.fpsot.psc.registry.api.RegistryProblemException;
+import org.fpsot.psc.registry.api.RegistryUnavailableException;
 import org.fpsot.psc.registry.api.SearchRequest;
 import org.fpsot.psc.registry.api.SubmitResult;
 import org.fpsot.psc.registry.api.WithdrawResult;
@@ -72,6 +75,12 @@ class RemoteFilingServiceTest {
     private static byte[] filingWithStatus(String status) {
         ObjectNode tree = (ObjectNode) Fixtures.tree(Fixtures.filing("02-ownership-transfer"));
         tree.put("processingStatus", status);
+        return Fixtures.bytes(tree);
+    }
+
+    private static byte[] rejectedWithReason(String reason) {
+        ObjectNode tree = (ObjectNode) Fixtures.tree(filingWithStatus("rejected"));
+        tree.put(ProblemMembers.REJECTION_REASON, reason);
         return Fixtures.bytes(tree);
     }
 
@@ -138,17 +147,25 @@ class RemoteFilingServiceTest {
 
     @Test
     void submit422WithAReusedKeyIsAConflictNamingTheFirstFiling() {
-        client.answer(FakeFilingClient.problem(422, "idempotency-key-reused",
-                "the key was used for filing " + FILING_ID + " with another body"));
+        client.answer(FakeFilingClient.problem(422, "idempotency-key-reused", "the key was used with another body",
+                Map.of(ProblemMembers.FIRST_FILING_ID, FILING_ID)));
         assertEquals(FILING_ID,
                 assertInstanceOf(SubmitResult.Conflict.class, service.submit(request(), KEY)).firstFilingId());
     }
 
     @Test
     void submit409IsInFlight() {
+        client.answer(FakeFilingClient.problem(409, "idempotency-key-in-use", "still being submitted",
+                Map.of(ProblemMembers.FIRST_FILING_ID, FILING_ID)));
+        assertEquals(FILING_ID,
+                assertInstanceOf(SubmitResult.InFlight.class, service.submit(request(), KEY)).firstFilingId());
+    }
+
+    @Test
+    void theDetailIsNeverParsedForTheFirstFiling() {
         client.answer(FakeFilingClient.problem(409, "idempotency-key-in-use",
                 "filing " + FILING_ID + " is still being submitted with this key"));
-        assertEquals(FILING_ID,
+        assertEquals("",
                 assertInstanceOf(SubmitResult.InFlight.class, service.submit(request(), KEY)).firstFilingId());
     }
 
@@ -169,7 +186,8 @@ class RemoteFilingServiceTest {
 
     @Test
     void aProblemThrownByTheDefaultMapperIsReadTheSameWay() {
-        client.answerByThrowing(FakeFilingClient.problem(409, "idempotency-key-in-use", "filing " + FILING_ID));
+        client.answerByThrowing(FakeFilingClient.problem(409, "idempotency-key-in-use", "in flight",
+                Map.of(ProblemMembers.FIRST_FILING_ID, FILING_ID)));
         assertInstanceOf(SubmitResult.InFlight.class, service.submit(request(), KEY));
     }
 
@@ -215,26 +233,47 @@ class RemoteFilingServiceTest {
         assertEquals("completed", sent(client.last()).path("target").asText());
         assertEquals("officer-1", sent(client.last()).path("actor").path("id").asText());
 
-        client.answer(FakeFilingClient.json(200, filingWithStatus("rejected")));
+        client.answer(FakeFilingClient.json(200, rejectedWithReason("no proof of sale")));
         CompletionResult rejected = service.complete(new FilingId(FILING_ID), KEY,
                 new CompletionRequest(ProcessingStatus.REJECTED, actor, "no proof of sale"));
         assertEquals("no proof of sale", assertInstanceOf(CompletionResult.Rejected.class, rejected).reason());
+
+        client.answer(FakeFilingClient.json(200, rejectedWithReason("the deadline bars it")));
+        CompletionResult byRules = service.complete(new FilingId(FILING_ID), KEY,
+                new CompletionRequest(ProcessingStatus.COMPLETED, actor, null));
+        assertEquals("the deadline bars it", assertInstanceOf(CompletionResult.Rejected.class, byRules).reason());
     }
 
     @Test
     void refusalsAreReadFromTheStatus() {
         CompletionRequest req = new CompletionRequest(ProcessingStatus.COMPLETED, new Actor("o", Set.of()), null);
-        client.answer(FakeFilingClient.problem(404, "not-found", "no filing"));
+        client.answer(FakeFilingClient.problem(404, "not-found", "no filing",
+                Map.of(ProblemMembers.REASON, "not-found")));
         assertEquals(RefusalReason.NOT_FOUND, refusal(service.complete(new FilingId(FILING_ID), KEY, req)));
-        client.answer(FakeFilingClient.problem(403, "forbidden", "may not"));
+        client.answer(FakeFilingClient.problem(403, "forbidden", "may not", Map.of(ProblemMembers.REASON, "forbidden")));
         assertEquals(RefusalReason.FORBIDDEN, refusal(service.complete(new FilingId(FILING_ID), KEY, req)));
-        client.answer(FakeFilingClient.problem(409, "conflict", "cannot go"));
+        client.answer(FakeFilingClient.problem(409, "conflict", "cannot go",
+                Map.of(ProblemMembers.REASON, "invalid-transition")));
         assertEquals(RefusalReason.INVALID_TRANSITION, refusal(service.complete(new FilingId(FILING_ID), KEY, req)));
+        client.answer(FakeFilingClient.problem(409, "conflict", "already completed",
+                Map.of(ProblemMembers.REASON, "final-status")));
+        assertEquals(RefusalReason.FINAL_STATUS, refusal(service.complete(new FilingId(FILING_ID), KEY, req)));
+        client.answer(FakeFilingClient.problem(404, "not-found", "destroyed",
+                Map.of(ProblemMembers.REASON, "final-status")));
+        assertEquals(RefusalReason.FINAL_STATUS, refusal(service.complete(new FilingId(FILING_ID), KEY, req)));
         client.answer(FakeFilingClient.problem(409, "idempotency-key-in-use", "still running"));
         RegistryProblemException e = assertThrows(RegistryProblemException.class,
                 () -> service.complete(new FilingId(FILING_ID), KEY, req));
         assertEquals("idempotency-key-in-use", e.type());
         assertEquals(409, e.status());
+    }
+
+    @Test
+    void aProblemWithoutAReasonIsNoRefusal() {
+        CompletionRequest req = new CompletionRequest(ProcessingStatus.COMPLETED, new Actor("o", Set.of()), null);
+        client.answer(FakeFilingClient.problem(404, "not-found", "no route"));
+        assertEquals(404, assertThrows(RegistryProblemException.class,
+                () -> service.complete(new FilingId(FILING_ID), KEY, req)).status());
     }
 
     private static RefusalReason refusal(CompletionResult r) {
@@ -249,7 +288,8 @@ class RemoteFilingServiceTest {
         assertEquals("acct-3e90b5", sent(client.last()).path("actor").path("id").asText());
         assertEquals("key-1", client.last().key());
 
-        client.answer(FakeFilingClient.problem(404, "not-found", "no filing"));
+        client.answer(FakeFilingClient.problem(404, "not-found", "no filing",
+                Map.of(ProblemMembers.REASON, "not-found")));
         assertEquals(RefusalReason.NOT_FOUND, assertInstanceOf(WithdrawResult.Refused.class,
                 service.withdraw(new FilingId(FILING_ID), KEY, new Actor("a", Set.of()))).reason());
     }

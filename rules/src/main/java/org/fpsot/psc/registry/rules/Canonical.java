@@ -62,8 +62,9 @@ public final class Canonical {
      * Returns a reader of the records of the model from the JSON of the specification.
      *
      * <p>
-     * It reads an asset as the class that {@link AssetKinds} gives its {@code assetKind}, and refuses an unknown key.
-     * The reader is immutable; writing goes through {@link #bytes(Object)} only.
+     * It reads an asset as the class that {@link org.fpsot.psc.registry.model.kinds.AssetKinds} gives its
+     * {@code assetKind}, and refuses an unknown key. The reader is immutable; writing goes through
+     * {@link #bytes(Object)} only.
      *
      * @return the shared reader
      */
@@ -89,8 +90,8 @@ public final class Canonical {
      * Returns a copy of a record with some of its slots set or removed, for the history slots of the replay.
      *
      * <p>
-     * The copy goes through the JSON form of the record, so it works for any asset class that {@link AssetKinds}
-     * knows, and keeps the extensions of the record.
+     * The copy goes through the JSON form of the record, so it works for any asset class that
+     * {@link org.fpsot.psc.registry.model.kinds.AssetKinds} knows, and keeps the extensions of the record.
      *
      * @param row the record to copy
      * @param slots the slots to set, by JSON name; a null value removes the slot

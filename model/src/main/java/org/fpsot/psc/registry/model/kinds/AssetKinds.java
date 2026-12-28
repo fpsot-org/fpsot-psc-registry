@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package org.fpsot.psc.registry.rules;
+package org.fpsot.psc.registry.model.kinds;
 
 import java.util.Map;
 import java.util.Objects;
@@ -13,8 +13,9 @@ import org.fpsot.psc.registry.model.PleasureCraft;
  * Maps the asset kind of a domain pack to the Java class that holds its assets.
  *
  * <p>
- * The reader of {@link Canonical#reader()} reads an {@link Asset} as the class of its {@code assetKind}. The kind
- * {@code pleasure-craft} is known from the start; a pack in another jar registers its own kinds.
+ * The JSON readers of the rules module and of the client read an {@link Asset} as the class of its
+ * {@code assetKind}. The kind {@code pleasure-craft} is known from the start; a pack in another jar registers its own
+ * kinds. The class is plain Java, so every module that reads assets shares one registry.
  */
 public final class AssetKinds {
 

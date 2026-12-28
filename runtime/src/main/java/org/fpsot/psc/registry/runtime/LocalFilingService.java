@@ -24,6 +24,7 @@ import java.util.TreeSet;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.Transactional.TxType;
 
@@ -45,6 +46,7 @@ import org.fpsot.psc.registry.api.IdempotencyKey;
 import org.fpsot.psc.registry.api.PartyDirectory;
 import org.fpsot.psc.registry.api.RefusalReason;
 import org.fpsot.psc.registry.api.RegisterCode;
+import org.fpsot.psc.registry.api.RegistryUnavailableException;
 import org.fpsot.psc.registry.api.Resource;
 import org.fpsot.psc.registry.api.Seal;
 import org.fpsot.psc.registry.api.SealAndLog;
@@ -317,7 +319,7 @@ public class LocalFilingService implements FilingService {
         }
         Filing filing = found.get();
         // REG-030: one filing of a register at a time; the lock order is filing row, then register.
-        filings.lockRegister(filing.registerCode());
+        lockRegister(filing.registerCode());
         if (FilingStatusMachine.isFinal(filing.processingStatus())) {
             return new CompletionResult.Refused(RefusalReason.FINAL_STATUS,
                     "filing " + id + " is already " + filing.processingStatus().code());
@@ -363,6 +365,19 @@ public class LocalFilingService implements FilingService {
             default -> new CompletionResult.Refused(RefusalReason.INVALID_TRANSITION,
                     "filing " + id + " is " + f.get().processingStatus().code());
         };
+    }
+
+    /**
+     * Locks a register for the rest of the transaction (REG-030). A failure of the database here, such as a lost
+     * connection or a lock timeout, is a fault of the infrastructure: the caller sees the exception of the port that
+     * the remote mode throws too (CAP-501).
+     */
+    private void lockRegister(String registerCode) {
+        try {
+            filings.lockRegister(registerCode);
+        } catch (PersistenceException e) {
+            throw new RegistryUnavailableException(0, "the register " + registerCode + " cannot be locked", e);
+        }
     }
 
     private CompletionResult reject(Filing filing, Instant now, String reason, List<String> decisionIds) {
@@ -559,7 +574,7 @@ public class LocalFilingService implements FilingService {
      */
     private Filing sequenced(Filing filing, ProcessingStatus status, Instant now, DeadlineStatus deadlineStatus,
             List<String> decisionIds, FilingChanges changes) {
-        filings.lockRegister(filing.registerCode());
+        lockRegister(filing.registerCode());
         Optional<ChainEntry> last = chain.last(filing.registerCode());
         long sequence = last.map(e -> e.sequence() + 1).orElse(1L);
         String previous = last.map(ChainEntry::commitment).orElse(null);
@@ -631,7 +646,7 @@ public class LocalFilingService implements FilingService {
                     "no filing " + id + " to withdraw");
         }
         Filing filing = found.get();
-        filings.lockRegister(filing.registerCode());
+        lockRegister(filing.registerCode());
         if (FilingStatusMachine.isFinal(filing.processingStatus())) {
             return new WithdrawResult.Refused(RefusalReason.FINAL_STATUS,
                     "filing " + id + " is already " + filing.processingStatus().code());

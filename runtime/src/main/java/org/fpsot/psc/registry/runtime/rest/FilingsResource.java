@@ -3,6 +3,7 @@ package org.fpsot.psc.registry.runtime.rest;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import jakarta.ws.rs.Consumes;
@@ -27,6 +28,7 @@ import org.fpsot.psc.registry.api.FilingRequest;
 import org.fpsot.psc.registry.api.FilingService;
 import org.fpsot.psc.registry.api.FilingView;
 import org.fpsot.psc.registry.api.IdempotencyKey;
+import org.fpsot.psc.registry.api.ProblemMembers;
 import org.fpsot.psc.registry.api.SubmitResult;
 import org.fpsot.psc.registry.api.WithdrawResult;
 
@@ -84,10 +86,10 @@ public class FilingsResource {
                 case SubmitResult.Duplicate d -> Bodies.ok(d.stored());
                 case SubmitResult.Conflict c -> ProblemMapper.problem(Problem.IDEMPOTENCY_KEY_REUSED,
                         "the key was used for filing " + c.firstFilingId() + " with another body", List.of(),
-                        languages);
+                        Map.of(ProblemMembers.FIRST_FILING_ID, c.firstFilingId()), languages);
                 case SubmitResult.InFlight f -> ProblemMapper.problem(Problem.IDEMPOTENCY_KEY_IN_USE,
                         "filing " + f.firstFilingId() + " is still being submitted with this key", List.of(),
-                        languages);
+                        Map.of(ProblemMembers.FIRST_FILING_ID, f.firstFilingId()), languages);
                 case SubmitResult.Invalid i -> ProblemMapper.problem(Problem.VALIDATION_FAILED,
                         "the filing breaks " + i.problems().size() + " rule(s)", i.problems(), languages);
             };
@@ -150,9 +152,10 @@ public class FilingsResource {
                     Bodies.read(body, CompletionRequest.class));
             return switch (r) {
                 case CompletionResult.Completed c -> Bodies.ok(c.filing());
-                case CompletionResult.Rejected j -> Bodies.ok(j.filing());
+                case CompletionResult.Rejected j -> Bodies.ok(Bodies.with(j.filing(),
+                        ProblemMembers.REJECTION_REASON, j.reason()));
                 case CompletionResult.Refused f -> ProblemMapper.problem(ProblemMapper.of(f.reason()), f.message(),
-                        List.of(), headers.getAcceptableLanguages());
+                        List.of(), ProblemMapper.members(f.reason()), headers.getAcceptableLanguages());
             };
         });
     }
@@ -185,7 +188,7 @@ public class FilingsResource {
             return switch (r) {
                 case WithdrawResult.Withdrawn w -> Bodies.ok(w.filing());
                 case WithdrawResult.Refused f -> ProblemMapper.problem(ProblemMapper.of(f.reason()), f.message(),
-                        List.of(), headers.getAcceptableLanguages());
+                        List.of(), ProblemMapper.members(f.reason()), headers.getAcceptableLanguages());
             };
         });
     }

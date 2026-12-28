@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.client;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
@@ -25,21 +26,22 @@ final class FakeFilingClient implements FilingClient {
     }
 
     static Response problem(int status, String type, String detail, String... errors) {
-        StringBuilder b = new StringBuilder("{\"type\":\"https://fpsot.org/problems/").append(type)
-                .append("\",\"title\":\"t\",\"status\":").append(status);
+        return problem(status, type, detail, Map.of(), errors);
+    }
+
+    static Response problem(int status, String type, String detail, Map<String, String> members, String... errors) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("type", "https://fpsot.org/problems/" + type);
+        body.put("title", "t");
+        body.put("status", status);
         if (detail != null) {
-            b.append(",\"detail\":\"").append(detail).append('"');
+            body.put("detail", detail);
         }
         if (errors.length > 0) {
-            b.append(",\"errors\":[");
-            for (int i = 0; i < errors.length; i++) {
-                b.append(i == 0 ? "" : ",").append('"').append(errors[i]).append('"');
-            }
-            b.append(']');
+            body.put("errors", List.of(errors));
         }
-        b.append('}');
-        return Response.status(status).type("application/problem+json")
-                .entity(b.toString().getBytes(StandardCharsets.UTF_8)).build();
+        body.putAll(members);
+        return Response.status(status).type("application/problem+json").entity(ClientJson.write(body)).build();
     }
 
     FakeFilingClient answer(Response response) {

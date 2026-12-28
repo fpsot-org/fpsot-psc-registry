@@ -23,6 +23,9 @@ import org.fpsot.psc.registry.rules.RowVersion;
 /** The four stores in memory, for the tests of the service without a database. */
 final class InMemoryStores implements FilingStore, ChainStore, VersionStore, RecordStore {
 
+    /** A failure that the next register lock throws, as a lost database connection would; null for none. */
+    RuntimeException lockFailure;
+
     final Map<String, Filing> filings = new LinkedHashMap<>();
     final Map<String, String> rejectionReasons = new HashMap<>();
     final Map<String, KeyRecord> keys = new LinkedHashMap<>();
@@ -99,6 +102,9 @@ final class InMemoryStores implements FilingStore, ChainStore, VersionStore, Rec
     @Override
     public void lockRegister(String registerCode) {
         calls.add("lockRegister");
+        if (lockFailure != null) {
+            throw lockFailure;
+        }
         Objects.requireNonNull(registerCode);
     }
 

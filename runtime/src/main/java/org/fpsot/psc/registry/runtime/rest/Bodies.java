@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.runtime.rest;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Instant;
 
@@ -11,6 +12,7 @@ import jakarta.ws.rs.core.Response;
 import org.fpsot.psc.registry.rules.Canonical;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
  * Reads and writes the bodies of the registry API in the canonical JSON of the rules module.
@@ -44,6 +46,17 @@ final class Bodies {
 
     static Instant instant(String value) {
         return value == null || value.isBlank() ? null : Instant.parse(value);
+    }
+
+    /** Returns the JSON tree of a record with one more member, such as the reason of a rejection. */
+    static JsonNode with(Object value, String name, String member) {
+        try {
+            ObjectNode tree = (ObjectNode) Canonical.reader().readTree(Canonical.bytes(value));
+            tree.put(name, member);
+            return tree;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     static Response ok(Object value) {
