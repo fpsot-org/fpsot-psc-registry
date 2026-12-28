@@ -60,13 +60,17 @@ The application keeps its management interface on port 9000, under CAP-405.
 
 == Remote mode
 
-Build with `fpsot.registry.mode=remote` and add `fpsot-psc-registry-client`.
-Set the URL of the registry service at run time.
+This recipe is the layout that this release proves.
+Keep `fpsot-psc-registry-runtime`, which stays inactive, and add `fpsot-psc-registry-client`.
+Build with `fpsot.registry.mode=remote`, and set the URL of the registry service at run time.
 
 [source,properties]
 ----
 fpsot.registry.mode=remote
 quarkus.rest-client.registry.url=https://registry.example.org
+quarkus.datasource.registry.db-kind=postgresql
+quarkus.hibernate-orm.registry.datasource=registry
+quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
 ----
 
 The client module provides `FilingService`, so the code of the application stays the same.
@@ -77,6 +81,9 @@ That call then throws `RegistryUnavailableException`.
 In remote mode the deployment module sets `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` and `quarkus.flyway.registry.active` to `false`.
 The keys `quarkus.hibernate-orm.registry.packages` and the datasource `registry` stay mandatory in this release.
 Every path under `/registry/v1` answers 404 in remote mode.
+
+An assembly with the client module alone, without the runtime module, is the layout that CAP-507 intends.
+This release does not prove that layout.
 
 == The life of a filing
 

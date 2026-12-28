@@ -58,7 +58,7 @@ Each release on Maven Central comes with a PGP signature on every file, checksum
 
 ### Signaler une vulnérabilité
 
-Signalez une vulnérabilité en privé. **N’ouvrez pas de billet, de demande de fusion ni de discussion publics.**
+Signalez une vulnérabilité en privé. **N’ouvrez pas de billet, de demande de tirage ni de discussion publics.**
 
 Employez le signalement privé de vulnérabilités de ce dépôt : onglet **Security**, puis **Report a vulnerability**.
 

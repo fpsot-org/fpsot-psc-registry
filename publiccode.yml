@@ -21,8 +21,10 @@ description:
       registry that runs in another process. A body replaces any of the six
       default services, such as the decision service or the authorization
       engine, with its own bean. Version 0.1.0 is the proof of concept of the
-      FPSOT capability specification: it passes the conformance checker of the
-      FPSOT registry specification on the JVM and as a native executable.
+      FPSOT capability specification. The conformance checker of the FPSOT
+      registry specification passes on the REST export of the fixtures, on the
+      JVM and as a native executable; integration tests assert the five events
+      that the checker does not model.
     features:
       - Filings, bitemporal rows, tombstones, extracts and searches over REST
       - A sealed chain per register and a transparency log per shard
@@ -42,9 +44,10 @@ description:
       autre processus. Un organisme remplace l’un des six services par défaut,
       comme le service de décision ou le moteur d’autorisation, par son propre
       bean. La version 0.1.0 est la preuve de concept de la spécification FPSOT
-      sur les capacités : elle réussit le vérificateur de conformité de la
-      spécification FPSOT sur les registres sur la JVM et comme exécutable
-      natif.
+      sur les capacités. Le vérificateur de conformité de la spécification
+      FPSOT sur les registres réussit sur l’exportation REST des jeux d’essai,
+      sur la JVM et comme exécutable natif ; des essais d’intégration vérifient
+      les cinq événements que le vérificateur ne modélise pas.
     features:
       - Déclarations, lignes bitemporelles, traces de destruction, extraits et recherches en REST
       - Une chaîne scellée par registre et un journal de transparence par tranche

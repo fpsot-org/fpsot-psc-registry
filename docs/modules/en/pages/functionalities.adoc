@@ -37,8 +37,8 @@ A search and an extract are writes, because the register records them.
 
 == Events
 
-Each completed filing raises `org.fpsot.registry.filing.recorded`.
-A filing that changes rows also raises `org.fpsot.registry.state.changed`.
+Each filing that reaches a final status raises `org.fpsot.registry.filing.recorded`: completed, rejected or withdrawn.
+Only a completed filing changes rows, and it also raises `org.fpsot.registry.state.changed`.
 The capability writes each event to its outbox in the transaction of the filing.
 The application relays the outbox, and the reference assembly shows one relay.
 

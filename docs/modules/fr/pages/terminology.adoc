@@ -16,8 +16,8 @@ Type fournisseur:: Type public qu’un adoptant met en œuvre, comme `DecisionSe
 
 Type consommateur:: Type public qu’un adoptant ne fait qu’appeler, comme `FilingView`.
 
-Voie de remplacement:: L’une des deux façons de remplacer une valeur par défaut.
-Ce sont un bean du même type, ou une alternative sélectionnée.
+Voie de remplacement:: L’une des deux façons de remplacer une valeur par défaut, selon CAP-201.
+L’effacement emploie un bean ordinaire du même type, et la prise de relais une `@Alternative` avec une `@Priority`.
 
 Mode de déploiement:: `embedded` ou `remote`, choisi par la propriété de construction `fpsot.registry.mode`.
 

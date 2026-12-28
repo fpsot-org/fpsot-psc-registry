@@ -8,9 +8,8 @@ A security fix is listed under a `Security` heading with the identifier of its a
 
 ## [Unreleased]
 
-## [0.1.0] - Unreleased
-
-The first release, on the Quarkus 3.40 stream, and the proof of concept of the capability specification.
+The content of the first release, 0.1.0, on the Quarkus 3.40 stream, and the proof of concept of the capability specification.
+The release turns this section into `[0.1.0]` with its date.
 
 ### Added
 
@@ -30,9 +29,15 @@ The first release, on the Quarkus 3.40 stream, and the proof of concept of the c
 The proof of concept ran the eight demonstrations of CAP-903 on Quarkus 3.40.2.1.
 The page `proof-of-concept.adoc` of the documentation holds the observed messages and the full verdict table.
 
-- Confirmed: CAP-105 on the build failure, CAP-200 to CAP-202, CAP-205 on order, CAP-206 and CAP-501 with `enableIfMissing`, CAP-208, CAP-400 to CAP-402, CAP-404, CAP-405, CAP-408, CAP-602 to CAP-604.
-- Contradicted or worded wrongly: CAP-105 on the mechanism, CAP-203 on the build item, CAP-205 on alternatives in a chain, CAP-407 on a build-time root, CAP-500 on port and provider type, CAP-505 on `@QuarkusIntegrationTest`, CAP-606 on the embedded SBOM of Mandrel 25.0.5.1, CAP-607 on the non-root user of `ubi-minimal`.
-- Open: CAP-409, CAP-500 on pool cost, CAP-502 citation, CAP-506 to CAP-508, CAP-701, CAP-704.
+- Confirmed: CAP-105 on the build failure, CAP-200 to CAP-202, CAP-205 on order, CAP-206 and CAP-501 with `enableIfMissing`, CAP-208, CAP-400 to CAP-402, CAP-404, CAP-405, CAP-408, CAP-502 with a wrong citation, CAP-505 with the wording change of one build per mode, CAP-602 to CAP-604, CAP-902.
+- Contradicted or changed: CAP-105 on the mechanism, CAP-203 on the build item, CAP-205 on alternatives in a chain, CAP-407 on a build-time root, CAP-500 on port and provider type, CAP-606 on the embedded SBOM of Mandrel 25.0.5.1, CAP-607 on the non-root user of `ubi-minimal`.
+- Partly shown: CAP-410, with the outbox of the registry and one relay; CAP-507, with the runtime module present and inactive in remote mode.
+- Not run: CAP-403, whose duplicate gate stays on; CAP-503, whose annotations are present on the client but whose effect no test exercised.
+- Stated, with no test: CAP-506, in the README and on the requirements page.
+- Open: CAP-409, CAP-500 on pool cost, CAP-508, CAP-701, CAP-704.
+
+The release workflow produces the signatures, the Sigstore bundles, the aggregate SBOM, the provenance and the VEX document of each release.
+They are not part of the proof-of-concept demonstrations.
 
 ### Deferred to v0.2
 
@@ -45,5 +50,6 @@ The page `proof-of-concept.adoc` of the documentation holds the observed message
 - A warning when `fpsot.registry.mode` is set at run time, where it has no effect.
 - The checkpoint is published only when a client reads the log.
 - The Maven profile `it` is keyed on `skipITs`, so `-DskipITs=false` skips the fixtures.
-- `dependency:analyze-only` in the build, the release workflow, Sigstore bundles, the aggregate SBOM, provenance and VEX.
 - The registry specification patch list: the `state.changed` event of a destruction fails the REG-102 check of the checker, the CloudEvents `source` of the fixture omits the base path, and the allowed payment and review transitions of REG-024.
+
+[Unreleased]: https://github.com/fpsot-org/fpsot-psc-registry/commits/main

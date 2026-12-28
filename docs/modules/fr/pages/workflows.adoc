@@ -55,18 +55,22 @@ Le profil `prod` ne fait pas de migration au démarrage.
 Au premier démarrage d’une construction de production, réglez `QUARKUS_FLYWAY_REGISTRY_MIGRATE_AT_START=true` dans l’environnement.
 L’assemblage de référence demande aussi `QUARKUS_FLYWAY_NOTICE_MIGRATE_AT_START=true` pour sa capacité d’essai `notice`.
 
-La vérification de disponibilité `fpsot-psc-registry` signale un état bas tant que la source de données `registry` est inactive.
+La vérification de disponibilité `fpsot-psc-registry` indique qu’elle n’est pas disponible tant que la source de données `registry` est inactive.
 L’application garde son interface de gestion sur le port 9000, selon CAP-405.
 
 == Mode distant
 
-Construisez avec `fpsot.registry.mode=remote` et ajoutez `fpsot-psc-registry-client`.
-Réglez l’URL du service de registre à l’exécution.
+Cette recette est la disposition que cette version prouve.
+Gardez `fpsot-psc-registry-runtime`, qui reste inactif, et ajoutez `fpsot-psc-registry-client`.
+Construisez avec `fpsot.registry.mode=remote`, et réglez l’URL du service de registre à l’exécution.
 
 [source,properties]
 ----
 fpsot.registry.mode=remote
 quarkus.rest-client.registry.url=https://registry.example.org
+quarkus.datasource.registry.db-kind=postgresql
+quarkus.hibernate-orm.registry.datasource=registry
+quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
 ----
 
 Le module client fournit `FilingService`, donc le code de l’application reste le même.
@@ -79,6 +83,9 @@ En mode distant, le module de déploiement règle trois clés à `false` :
 `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` et `quarkus.flyway.registry.active`.
 La clé `quarkus.hibernate-orm.registry.packages` et la source de données `registry` restent obligatoires dans cette version.
 Chaque chemin sous `/registry/v1` répond 404 en mode distant.
+
+Un assemblage avec le seul module client, sans le module d’exécution, est la disposition que vise CAP-507.
+Cette version ne prouve pas cette disposition.
 
 == La vie d’une déclaration
 

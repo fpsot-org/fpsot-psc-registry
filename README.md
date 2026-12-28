@@ -100,9 +100,14 @@ The reference assembly also needs `QUARKUS_FLYWAY_NOTICE_MIGRATE_AT_START=true` 
 ## Getting started: remote mode
 
 In remote mode your application calls a registry that runs in another process.
-Build with `fpsot.registry.mode=remote` and add the client module:
+This recipe is the layout that this release proves: the runtime module stays, inactive, beside the client module.
+Build with `fpsot.registry.mode=remote`:
 
 ```xml
+<dependency>
+  <groupId>org.fpsot.psc.registry</groupId>
+  <artifactId>fpsot-psc-registry-runtime</artifactId>
+</dependency>
 <dependency>
   <groupId>org.fpsot.psc.registry</groupId>
   <artifactId>fpsot-psc-registry-client</artifactId>
@@ -112,16 +117,22 @@ Build with `fpsot.registry.mode=remote` and add the client module:
 ```properties
 fpsot.registry.mode=remote
 quarkus.rest-client.registry.url=https://registry.example.org
+quarkus.datasource.registry.db-kind=postgresql
+quarkus.hibernate-orm.registry.datasource=registry
+quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
 ```
 
 The client module provides the port `FilingService`, so your code stays the same in both modes.
 Both modes throw `RegistryProblemException` and `RegistryUnavailableException` of the API module.
 The mode is a build-time key: a value set at run time changes nothing.
 
-In this release the assembly keys of CAP-401 stay mandatory in remote mode too.
-These are `quarkus.hibernate-orm.registry.packages` and the datasource `registry`.
-In remote mode the deployment module sets three keys to `false`:
+The assembly keys of CAP-401 stay mandatory in remote mode: the datasource `registry` and `quarkus.hibernate-orm.registry.packages`.
+The deployment module sets three keys to `false`, so the application needs no registry database:
 `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` and `quarkus.flyway.registry.active`.
+Every path under `/registry/v1` answers 404 in this mode.
+
+An assembly with the client module alone, without the runtime module, is the layout that CAP-507 intends.
+This release does not prove that layout.
 
 ## Conformance
 

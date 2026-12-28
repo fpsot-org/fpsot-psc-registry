@@ -16,8 +16,8 @@ Provider type:: A public type that an adopter implements, such as `DecisionServi
 
 Consumer type:: A public type that an adopter only calls, such as `FilingView`.
 
-Override route:: One of the two ways to replace a default.
-The ways are a bean of the same type, or a selected alternative.
+Override route:: One of the two ways to replace a default, under CAP-201.
+Back-off uses a plain bean of the same type, and take-over an `@Alternative` with a `@Priority`.
 
 Deployment mode:: `embedded` or `remote`, chosen by the build property `fpsot.registry.mode`.
 

@@ -100,9 +100,14 @@ L’assemblage de référence demande aussi `QUARKUS_FLYWAY_NOTICE_MIGRATE_AT_ST
 ## Démarrage : mode distant
 
 En mode distant, votre application appelle un registre qui tourne dans un autre processus.
-Construisez avec `fpsot.registry.mode=remote` et ajoutez le module client :
+Cette recette est la disposition que cette version prouve : le module d’exécution reste, inactif, à côté du module client.
+Construisez avec `fpsot.registry.mode=remote` :
 
 ```xml
+<dependency>
+  <groupId>org.fpsot.psc.registry</groupId>
+  <artifactId>fpsot-psc-registry-runtime</artifactId>
+</dependency>
 <dependency>
   <groupId>org.fpsot.psc.registry</groupId>
   <artifactId>fpsot-psc-registry-client</artifactId>
@@ -112,16 +117,22 @@ Construisez avec `fpsot.registry.mode=remote` et ajoutez le module client :
 ```properties
 fpsot.registry.mode=remote
 quarkus.rest-client.registry.url=https://registry.example.org
+quarkus.datasource.registry.db-kind=postgresql
+quarkus.hibernate-orm.registry.datasource=registry
+quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
 ```
 
 Le module client fournit le port `FilingService`, donc votre code reste le même dans les deux modes.
 Les deux modes lèvent `RegistryProblemException` et `RegistryUnavailableException` du module d’API.
 Le mode est une clé de construction : une valeur réglée à l’exécution ne change rien.
 
-Dans cette version, les clés d’assemblage de CAP-401 restent obligatoires en mode distant aussi.
-Ce sont `quarkus.hibernate-orm.registry.packages` et la source de données `registry`.
-En mode distant, le module de déploiement règle trois clés à `false` :
+Les clés d’assemblage de CAP-401 restent obligatoires en mode distant : la source de données `registry` et `quarkus.hibernate-orm.registry.packages`.
+Le module de déploiement règle trois clés à `false`, donc l’application n’a besoin d’aucune base de données du registre :
 `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` et `quarkus.flyway.registry.active`.
+Chaque chemin sous `/registry/v1` répond 404 dans ce mode.
+
+Un assemblage avec le seul module client, sans le module d’exécution, est la disposition que vise CAP-507.
+Cette version ne prouve pas cette disposition.
 
 ## Conformité
 

@@ -549,12 +549,12 @@ Each row ends with the change that the patch of the capability specification sho
 
 |CAP-404
 |Confirmed
-|Confirmed. With the management interface on, SmallRye OpenAPI moved the documents to the management port.
+|Confirmed. Demonstration 5 found one document per capability, `/q/openapi-registry` and `/q/openapi-notice`. With the management interface on, SmallRye OpenAPI moved the documents to the management port.
 |Add that an assembly with a management interface sets `quarkus.smallrye-openapi.management.enabled=false`.
 
 |CAP-405
 |Confirmed
-|Confirmed. Readiness answered on port 9000 in the JVM, native and container runs.
+|Confirmed. The container run answered readiness and liveness on port 9000. The health tests passed in the JVM and native runs.
 |None.
 
 |CAP-407
@@ -569,13 +569,13 @@ Each row ends with the change that the patch of the capability specification sho
 
 |CAP-410
 |Confirmed, wording to change
-|Confirmed. Each capability writes its own outbox table in its own schema, and the assembly runs one relay.
-|One outbox table per capability, one relay per application.
+|Partly shown. The registry writes its own outbox table, `registry.outbox_event`, and `-app` runs one relay. The capability `notice` has no outbox. The Debezium outbox extension binds the default persistence unit only, so the registry does not use it.
+|One outbox table per capability, in its own schema, and one relay per application.
 
 |CAP-500
 |Confirmed on semantics, open on cost
-|Changed. `REQUIRES_NEW` applies to the port `FilingService` only. The six provider types join the transaction of the port. The pool cost was not measured.
-|Distinguish the port from the provider types, and keep the cost open.
+|Changed. The transaction tests show that `FilingService` runs each call with `REQUIRES_NEW` and that the six provider types join that transaction. The pool cost was not measured.
+|Apply `REQUIRES_NEW` to the port only and let provider types join the caller transaction. Keep the cost open.
 
 |CAP-502
 |Confirmed, wrong citation
@@ -584,7 +584,7 @@ Each row ends with the change that the patch of the capability specification sho
 
 |CAP-503
 |Confirmed by the specification of the REST client
-|Confirmed. The client carries `@Timeout`, `@CircuitBreaker` and `@Retry`, the last on idempotent calls only.
+|Not run. The client carries `@Timeout`, `@CircuitBreaker` and `@Retry`, the last on idempotent calls only. A test checks that the annotations are present, and no test exercised their effect.
 |Cite the MicroProfile Rest Client 4.0 specification.
 
 |CAP-505

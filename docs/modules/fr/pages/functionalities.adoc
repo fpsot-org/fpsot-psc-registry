@@ -37,8 +37,8 @@ Une recherche et un extrait sont des écritures, car le registre les enregistre.
 
 == Événements
 
-Chaque déclaration achevée émet `org.fpsot.registry.filing.recorded`.
-Une déclaration qui change des lignes émet aussi `org.fpsot.registry.state.changed`.
+Chaque déclaration qui atteint un état final émet `org.fpsot.registry.filing.recorded` : achevée, rejetée ou retirée.
+Seule une déclaration achevée change des lignes, et elle émet aussi `org.fpsot.registry.state.changed`.
 La capacité écrit chaque événement dans sa boîte d’envoi, dans la transaction de la déclaration.
 L’application relaie la boîte d’envoi, et l’assemblage de référence en montre un relais.
 

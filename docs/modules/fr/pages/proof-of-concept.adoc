@@ -240,7 +240,7 @@ io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.clock=fi
 == Démarrer sans base de données
 
 La capacité démarre quand la source de données `registry` est inactive.
-Sa vérification de disponibilité signale alors un état bas, avec `datasource` à `inactive`.
+Sa vérification de disponibilité indique alors qu’elle n’est pas disponible, avec `datasource` à `inactive`.
 `ReadinessCheckTest` le prouve.
 
 Quarkus fait échouer le démarrage quand un bean reçoit directement une source de données ou une unité de persistance inactive.
@@ -551,12 +551,12 @@ Chaque ligne finit par le changement que le correctif de la spécification sur l
 
 |CAP-404
 |Confirmée
-|Confirmée. Avec l’interface de gestion active, SmallRye OpenAPI a déplacé les documents vers le port de gestion.
+|Confirmée. La démonstration 5 a trouvé un document par capacité, `/q/openapi-registry` et `/q/openapi-notice`. Avec l’interface de gestion active, SmallRye OpenAPI a déplacé les documents vers le port de gestion.
 |Ajouter qu’un assemblage avec une interface de gestion règle `quarkus.smallrye-openapi.management.enabled=false`.
 
 |CAP-405
 |Confirmée
-|Confirmée. La disponibilité a répondu sur le port 9000 en JVM, en natif et en conteneur.
+|Confirmée. L’exécution en conteneur a répondu sur le port 9000 pour la disponibilité et l’activité. Les essais de santé ont réussi en JVM et en natif.
 |Aucun.
 
 |CAP-407
@@ -571,13 +571,13 @@ Chaque ligne finit par le changement que le correctif de la spécification sur l
 
 |CAP-410
 |Confirmée, formulation à changer
-|Confirmée. Chaque capacité écrit sa propre table de boîte d’envoi dans son propre schéma, et l’assemblage exécute un seul relais.
-|Une table de boîte d’envoi par capacité, un relais par application.
+|Partiellement montrée. Le registre écrit sa propre table de boîte d’envoi, `registry.outbox_event`, et `-app` exécute un seul relais. La capacité `notice` n’a pas de boîte d’envoi. L’extension de boîte d’envoi de Debezium ne lie que l’unité de persistance par défaut, donc le registre ne l’emploie pas.
+|Une table de boîte d’envoi par capacité, dans son propre schéma, et un relais par application.
 
 |CAP-500
 |Confirmée sur la sémantique, ouverte sur le coût
-|Changée. `REQUIRES_NEW` s’applique au seul port `FilingService`. Les six types fournisseurs rejoignent la transaction du port. Le coût en connexions n’a pas été mesuré.
-|Distinguer le port des types fournisseurs, et garder le coût ouvert.
+|Changée. Les essais de transaction montrent que `FilingService` exécute chaque appel avec `REQUIRES_NEW` et que les six types fournisseurs rejoignent cette transaction. Le coût en connexions n’a pas été mesuré.
+|Appliquer `REQUIRES_NEW` au seul port et laisser les types fournisseurs rejoindre la transaction de l’appelant. Garder le coût ouvert.
 
 |CAP-502
 |Confirmée, mauvaise citation
@@ -586,7 +586,7 @@ Chaque ligne finit par le changement que le correctif de la spécification sur l
 
 |CAP-503
 |Confirmée par la spécification du client REST
-|Confirmée. Le client porte `@Timeout`, `@CircuitBreaker` et `@Retry`, ce dernier sur les seuls appels idempotents.
+|Non exécutée. Le client porte `@Timeout`, `@CircuitBreaker` et `@Retry`, ce dernier sur les seuls appels idempotents. Un essai vérifie la présence des annotations, et aucun essai n’en a exercé l’effet.
 |Citer la spécification MicroProfile Rest Client 4.0.
 
 |CAP-505
