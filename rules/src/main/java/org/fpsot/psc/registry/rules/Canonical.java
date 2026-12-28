@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 /**
@@ -82,6 +83,34 @@ public final class Canonical {
     /** Converts a YAML or JSON value tree of plain maps and lists into a record, for the loaders. */
     static <T> T convert(Object value, Class<T> type) {
         return MAPPER.convertValue(value, type);
+    }
+
+    /**
+     * Returns a copy of a record with some of its slots set or removed, for the history slots of the replay.
+     *
+     * <p>
+     * The copy goes through the JSON form of the record, so it works for any asset class that {@link AssetKinds}
+     * knows, and keeps the extensions of the record.
+     *
+     * @param row the record to copy
+     * @param slots the slots to set, by JSON name; a null value removes the slot
+     * @return a record of the same class
+     */
+    @SuppressWarnings("unchecked")
+    static <T> T withSlots(T row, Map<String, ?> slots) {
+        ObjectNode tree = MAPPER.valueToTree(row);
+        slots.forEach((name, value) -> {
+            if (value == null) {
+                tree.remove(name);
+            } else {
+                tree.set(name, MAPPER.valueToTree(value));
+            }
+        });
+        try {
+            return (T) MAPPER.treeToValue(tree, row.getClass());
+        } catch (IOException e) {
+            throw new IllegalArgumentException(e.getMessage(), e);
+        }
     }
 
     /**
