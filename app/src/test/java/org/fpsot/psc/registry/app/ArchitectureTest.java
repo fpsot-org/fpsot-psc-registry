@@ -83,10 +83,21 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule noBeanLookUp = noClasses().should().callMethod("jakarta.enterprise.inject.spi.CDI", "current");
 
-    /** The fixtures of the assembly exist in a test build only (CAP-308). */
+    /**
+     * The fixtures of the assembly exist in a build of the test profile only (CAP-308): every resource of the fixture
+     * package carries {@code @IfBuildProfile("test")}, so a prod build leaves out {@code /registry/test/*}.
+     */
     @ArchTest
     static final ArchRule theFixturesNeedTheTestProfile = classes().that()
-            .resideInAPackage("org.fpsot.psc.registry.app.fixture..").and().areNotInterfaces().and()
-            .haveSimpleNameNotEndingWith("package-info").should()
-            .beAnnotatedWith(io.quarkus.arc.profile.IfBuildProfile.class);
+            .resideInAPackage("org.fpsot.psc.registry.app.fixture..").and().areAnnotatedWith(jakarta.ws.rs.Path.class)
+            .should(new ArchCondition<JavaClass>("carry @IfBuildProfile(\"test\")") {
+                @Override
+                public void check(JavaClass c, ConditionEvents events) {
+                    boolean ok = c.tryGetAnnotationOfType(io.quarkus.arc.profile.IfBuildProfile.class)
+                            .map(a -> "test".equals(a.value())).orElse(false);
+                    if (!ok) {
+                        events.add(SimpleConditionEvent.violated(c, c.getName() + " is not limited to the test profile"));
+                    }
+                }
+            });
 }

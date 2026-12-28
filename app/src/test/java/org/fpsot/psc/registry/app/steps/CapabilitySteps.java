@@ -219,7 +219,7 @@ public class CapabilitySteps {
     }
 
     @When("the release workflow reads the POM of every module")
-    @Quand("le flux de publication lit le POM de chaque module")
+    @Quand("le flux de travail de publication lit le POM de chaque module")
     public void readsEveryPom() throws IOException {
         try (Stream<Path> poms = Files.walk(repository())) {
             for (Path pom : poms.filter(p -> p.getFileName().toString().equals("pom.xml"))

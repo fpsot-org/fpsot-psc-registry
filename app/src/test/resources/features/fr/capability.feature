@@ -4,7 +4,7 @@
 # capacité registre et à son assemblage de référence. Un scénario auquel la construction Quarkus
 # répond lit le résultat du test d’extension du module de déploiement qui le prouve ; les autres
 # s’exécutent sur l’assemblage lancé. Chaque scénario garde l’étiquette de sa règle (CAP-901), et
-# la version anglaise tient les mêmes étiquettes et les mêmes valeurs citées (TST-032). Toutes les
+# la version anglaise porte les mêmes étiquettes et les mêmes valeurs citées (TST-032). Toutes les
 # données sont synthétiques.
 Fonctionnalité: Assembler la capacité registre pour que la construction Quarkus réponde à chaque question de composition
 
@@ -69,5 +69,5 @@ Fonctionnalité: Assembler la capacité registre pour que la construction Quarku
   Scénario: Chaque module déclare sa prise en charge native
     Soit le module "fpsot-psc-registry-runtime" avec la propriété "fpsot.native.since" réglée à "0.1.0"
     Et le module "fpsot-psc-registry-bom" avec la propriété "fpsot.native" réglée à "jvm-only"
-    Quand le flux de publication lit le POM de chaque module
+    Quand le flux de travail de publication lit le POM de chaque module
     Alors il exécute "@QuarkusIntegrationTest" en natif pour "fpsot-psc-registry-runtime" et pas pour "fpsot-psc-registry-bom"

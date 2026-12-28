@@ -119,12 +119,24 @@ Jib builds that image into the local Podman store during the embedded build.
 
 [source,shell]
 ----
-./mvnw -B -T 8 -pl app -am verify -Dquarkus.container-image.build=true
+./mvnw -B -T 8 -pl app -am verify -Ppodman -Dquarkus.container-image.build=true
 ./mvnw -B -T 8 -pl app -am verify -Dfpsot.app.mode=remote
 ----
 
 The second build sets `fpsot.registry.mode=remote` for the Quarkus build of the assembly only.
 A system property of the same name would also reach the extension tests of the deployment module.
+The image of the test build carries the tag suffix `-test` and the label `org.fpsot.psc.registry.build=test`.
+
+The remote build fails when the image is absent from the local store.
+It also fails when the image id differs from `app/target/jib-image.id` of the embedded build.
+The proof therefore never skips in silence.
+`-Dfpsot.app.allow-missing-image=true` lets the tests of remote mode skip instead.
+
+CAP-505 lets a `@TestProfile` switch the mode of a test.
+That works for `@QuarkusTest`, which builds the application for each profile.
+`@QuarkusIntegrationTest` runs one artifact that was built before the tests.
+A test profile then adds run-time keys only, and the mode is a build-time key.
+The assembly is therefore built once per mode; CAP-505 should say so.
 
 `RegistryServerResource` starts the image and its own PostgreSQL 18 with Testcontainers.
 It files the six filings of the fixture in that registry.
@@ -298,7 +310,7 @@ The test then issues a search, a certified agency extract and a public view.
 
 The test writes what the API serves in the layout of `examples/pleasure-craft`.
 The salts come from a fixture of the test build, since the API never shows a salt.
-The events come from the files of the outbox relay.
+The events come from the files of the outbox relay, once every row of the outbox is published.
 `scripts/run-conformance.sh` takes the checker at the commit of the tag v0.2.0 and checks each file by SHA-256.
 It runs `check-examples.py` on the export, then the mutation cases of `test-examples.sh`.
 
@@ -317,17 +329,39 @@ PASS: every case
 ----
 
 The 59 mutation cases each failed for their own reason.
-The export leaves out one event: the state change of the destruction filing.
-Its rows have the change `destroyed`, which the event schema allows.
+
+The relay published twelve events, two for each filing.
+The export holds seven of them and leaves five out of the input of the checker.
+The four events of filings 1 and 3 name filings whose content is destroyed.
+The checker wants every event to name a filing that the register holds.
+The fifth is the state change of destruction 4.
+Its rows have the change `destroyed`, which the event schema allows and REG-102 requires.
 The checker compares the rows with the opened and ended rows of the filing.
 With that event, the check failed.
-
+The test still checks each of the five events against its schema and its exact rows.
 [source,text]
 ----
 FAIL: examples/pleasure-craft/events/04-state-changed.json: data.rows must list the rows that the filing opened and ended (REG-102)
 ----
 
-The first run showed a gap of the registry.
+The first run of the test also found that the destruction event listed each row twice.
+Filings 1 and 3 both opened the same three rows.
+The runtime now lists each destroyed row once.
+
+The first run also showed a gap of the registry.
 The API refused a public view without subjects, so it could not show the public view of the fixture.
 The public view of a closed register now names no subject, no field and no last filing.
 It lists the omitted fields with their reasons, under REG-012.
+
+== The fixtures of the reference assembly
+
+The test build holds two fixtures under `/registry/test/`: one sets the clock, one reads the salts.
+They carry `@IfBuildProfile("test")`, so a `prod` build leaves `/registry/test/*` out.
+`ArchitectureTest.theFixturesNeedTheTestProfile` checks that each fixture resource carries that annotation with the value `test`.
+The Maven profile `it`, active unless `-DskipITs` is given, builds the `test` profile of Quarkus.
+At run time each fixture answers 404 unless `fpsot.app.fixtures=true` is set.
+The test resources set it; a test image started by hand keeps the fixtures closed.
+
+The business records of the relay follow OBS-070 to OBS-073 in the JSON Lines form of OBS-080.
+Each has the event name `org.fpsot.observability.activity.transitioned` and the lifecycle `complete`.
+Its activity key is `record-filing` or `change-register-state`, and its object is the filing.

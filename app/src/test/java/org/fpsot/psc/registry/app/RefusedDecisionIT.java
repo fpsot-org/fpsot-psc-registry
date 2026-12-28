@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.fpsot.psc.registry.app;
 
+import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -38,10 +41,18 @@ class RefusedDecisionIT {
         Registry.complete(id, Registry.key()).then().statusCode(200).body("processingStatus", equalTo("rejected"))
                 .body("sequence", equalTo(1));
         Registry.register("snapshot?validAt=2026-06-01T12:00:00Z&recordedAt=2026-06-01T12:00:00Z").then()
-                .statusCode(200).body("assets", org.hamcrest.Matchers.anyOf(org.hamcrest.Matchers.nullValue(),
-                        hasSize(0)));
-        Registry.register("chain").then().statusCode(200).body("$", hasSize(1)).body("[0].filingId", equalTo(id));
+                .statusCode(200).body("assets", empty()).body("ownerGroups", empty())
+                .body("entitlements", empty()).body("encumbrances", empty());
+        Registry.register("chain").then().statusCode(200).body("$", hasSize(1)).body("[0].filingId", equalTo(id))
+                .body("[0].sequence", equalTo(1)).body("[0].commitment", matchesPattern("[0-9a-f]{64}"));
+        assertEquals(0, PostgresResource.count("registry.asset_version") + PostgresResource.count(
+                "registry.owner_group_version") + PostgresResource.count("registry.entitlement_version"));
         assertEquals(List.of("org.fpsot.registry.filing.recorded"), outboxTypes());
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static org.hamcrest.Matcher<Object> empty() {
+        return anyOf(nullValue(), (org.hamcrest.Matcher) hasSize(0));
     }
 
     static List<String> outboxTypes() throws SQLException {

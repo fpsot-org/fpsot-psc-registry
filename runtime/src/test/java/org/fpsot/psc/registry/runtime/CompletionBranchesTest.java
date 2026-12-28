@@ -133,6 +133,23 @@ class CompletionBranchesTest {
     }
 
     @Test
+    void aDestructionOfTwoFilingsThatOpenedTheSameRowsReportsEachRowOnce() {
+        LocalFilingService service = fx.service();
+        Filing issue = issued(service);
+        Filing correction = submit(service, ServiceFixture.request("filing-correction", FilingCategory.CORRECTION,
+                issue.effectiveAt()).corrects(issue.id()).changes(issue.changes()).build(), "k-2");
+        assertInstanceOf(CompletionResult.Completed.class, complete(service, correction, "c-2"));
+        Filing order = submit(service, ServiceFixture.request("destruction-order", FilingCategory.DESTRUCTION,
+                Instant.parse("2026-06-12T16:00:00Z")).destroys(List.of(issue.id(), correction.id())).build(), "k-3");
+
+        assertInstanceOf(CompletionResult.Completed.class, complete(service, order, "c-3"));
+
+        StateChangedEvent changed = (StateChangedEvent) fx.fired.get(fx.fired.size() - 1);
+        assertEquals(3, changed.rows().size(), changed.rows()::toString);
+        assertEquals(3, changed.rows().stream().map(r -> r.kind() + "/" + r.entityId()).distinct().count());
+    }
+
+    @Test
     void aTransferPastItsDeadlineIsMissedAndABarredOneIsRejected() {
         LocalFilingService service = fx.service();
         issued(service);

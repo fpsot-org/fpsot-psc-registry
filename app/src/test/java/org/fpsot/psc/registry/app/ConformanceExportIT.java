@@ -2,6 +2,7 @@
 package org.fpsot.psc.registry.app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
@@ -10,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -123,25 +125,71 @@ class ConformanceExportIT {
         assertEquals(0, exit, "scripts/run-conformance.sh failed; see target/conformance/checker-output.txt");
     }
 
+    /** The sequence of a fixture filing: the last digit of its id. */
+    private static String seq(String filingId) {
+        return filingId.substring(filingId.length() - 1);
+    }
+
+    /** The events that the export holds, by the key of their filing and kind, under their file names. */
+    private static final Map<String, String> EXPORTED = Map.of("2/filing-recorded", "filing-recorded",
+            "2/state-changed", "state-changed", "4/filing-recorded", "04-filing-recorded", "5/filing-recorded",
+            "05-filing-recorded", "5/state-changed", "05-state-changed", "6/filing-recorded", "06-filing-recorded",
+            "6/state-changed", "06-state-changed");
+
     /**
-     * Copies the events of the filings that keep their content: the two of filing 02 under the names of the fixture, the
-     * others under their sequence. A state change of a destruction lists destroyed rows, which REG-102 of the checker
-     * does not describe, so it stays out of the export and the report says so.
+     * The rows of the events that the checker does not read: the four of the destroyed filings 1 and 3, whose filings
+     * the register no longer holds, and the state change of destruction 4, whose rows the checker of REG-102 does not
+     * describe. Each one is still checked here, against its schema and its exact rows.
      */
-    private static void exportEvents(Path dir) throws IOException, InterruptedException {
-        List<Path> files = OutboxRelayIT.waitForFiles(PostgresResource.eventsDir(), 10);
+    private static final Map<String, Set<String>> LEFT_OUT = Map.of("1/filing-recorded", Set.of(),
+            "1/state-changed", Set.of("opened asset 201", "opened owner-group 301", "opened entitlement 401"),
+            "3/filing-recorded", Set.of(),
+            "3/state-changed", Set.of("opened asset 201", "opened owner-group 301", "opened entitlement 401"),
+            "4/state-changed",
+            Set.of("destroyed asset 201", "destroyed owner-group 301", "destroyed entitlement 401"));
+
+    /**
+     * Waits until the relay published every row of the outbox, then copies the events that the checker reads and
+     * checks the others.
+     */
+    private static void exportEvents(Path dir) throws Exception {
+        int outbox = PostgresResource.count("registry.outbox_event");
+        assertEquals(12, outbox, "two events for each of the six filings");
+        List<Path> files = List.of();
+        for (int i = 0; i < 100; i++) {
+            files = OutboxRelayIT.waitForFiles(PostgresResource.eventsDir(), outbox);
+            if (files.size() == outbox && PostgresResource.count("registry.outbox_event WHERE published_at IS NULL") == 0) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        assertEquals(0, PostgresResource.count("registry.outbox_event WHERE published_at IS NULL"));
+        assertEquals(outbox, files.size(), files::toString);
+        Set<String> keys = new java.util.TreeSet<>();
         for (Path file : files) {
             JsonNode event = JSON.readTree(file.toFile());
-            String filingId = event.path("data").path("filingId").asText();
-            String name = FILE_NAMES.get(filingId);
-            String kind = event.path("type").asText().endsWith(".filing.recorded") ? "filing-recorded"
-                    : "state-changed";
-            if (name == null || (kind.equals("state-changed") && name.startsWith("04-"))) {
+            String type = event.path("type").asText();
+            String kind = type.endsWith(".filing.recorded") ? "filing-recorded" : "state-changed";
+            String key = seq(event.path("data").path("filingId").asText()) + "/" + kind;
+            assertTrue(keys.add(key), "one event " + key);
+            if (EXPORTED.containsKey(key)) {
+                write(dir.resolve(EXPORTED.get(key) + ".json"), event);
                 continue;
             }
-            String file2 = name.startsWith("02-") ? kind : name.substring(0, 2) + "-" + kind;
-            write(dir.resolve(file2 + ".json"), event);
+            Set<com.networknt.schema.ValidationMessage> errors = OutboxRelayIT.schema(type)
+                    .validate(event.path("data"));
+            assertTrue(errors.isEmpty(), key + ": " + errors);
+            Set<String> rows = new java.util.HashSet<>();
+            for (JsonNode r : event.path("data").path("rows")) {
+                String id = r.path("entityId").asText();
+                rows.add(r.path("change").asText() + " " + r.path("kind").asText() + " " + id.substring(id.length() - 3));
+            }
+            assertEquals(LEFT_OUT.get(key), rows, key);
+            assertEquals(event.path("data").path("rows").size(), rows.size(), key + " lists each row once");
         }
+        java.util.Set<String> all = new java.util.TreeSet<>(EXPORTED.keySet());
+        all.addAll(LEFT_OUT.keySet());
+        assertEquals(all, keys);
     }
 
     private static int runChecker(Path export) throws IOException, InterruptedException {

@@ -56,7 +56,7 @@ class OutboxRelayIT {
         for (int i = 0; i < 100; i++) {
             if (Files.isDirectory(dir)) {
                 try (Stream<Path> s = Files.list(dir)) {
-                    List<Path> files = s.sorted().toList();
+                    List<Path> files = s.filter(f -> f.getFileName().toString().endsWith(".json")).sorted().toList();
                     if (files.size() >= expected) {
                         return files;
                     }
@@ -64,7 +64,12 @@ class OutboxRelayIT {
             }
             Thread.sleep(100);
         }
-        return Files.isDirectory(dir) ? Files.list(dir).sorted().toList() : List.of();
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> s = Files.list(dir)) {
+            return s.filter(f -> f.getFileName().toString().endsWith(".json")).sorted().toList();
+        }
     }
 
     static JsonSchema schema(String type) throws IOException {

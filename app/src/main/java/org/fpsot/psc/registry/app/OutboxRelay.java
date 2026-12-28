@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -12,6 +13,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -35,7 +37,8 @@ import io.quarkus.runtime.StartupEvent;
  *
  * <p>
  * Every second it reads the unpublished rows of {@code registry.outbox_event} in order, writes each CloudEvents envelope
- * to a file of the export directory when one is set, writes a business record for it, and marks the row published. A
+ * to a file of the export directory when one is set, and marks the row published; after the commit it writes a
+ * business record for each. A
  * broker would replace the files in a deployment; the reference assembly keeps them so a test can read them. The relay
  * exists in embedded mode only, where the outbox is.
  */
@@ -47,9 +50,13 @@ public class OutboxRelay {
             + " WHERE published_at IS NULL ORDER BY created_at, id LIMIT 100 FOR UPDATE SKIP LOCKED";
     private static final String MARK = "UPDATE registry.outbox_event SET published_at = now() WHERE id = ?";
 
+    /** The number of attempts after which the relay gives a row up. */
+    static final int ATTEMPTS = 5;
+
     private final InjectableInstance<DataSource> dataSource;
     private final Optional<Path> exportDir;
     private final BusinessRecords records;
+    private final RelayAttempts attempts = new RelayAttempts(ATTEMPTS);
     private ScheduledExecutorService executor;
 
     @Inject
@@ -82,7 +89,7 @@ public class OutboxRelay {
     private void relaySafely() {
         try {
             relay();
-        } catch (SQLException | IOException | RuntimeException e) {
+        } catch (SQLException | RuntimeException e) {
             Log.warnf("the outbox relay will retry: %s", e.getMessage());
         }
     }
@@ -90,32 +97,57 @@ public class OutboxRelay {
     /**
      * Publishes the unpublished events, in the order of the outbox.
      *
+     * <p>
+     * Each event goes to a temporary file, then moves into place, so a reader never sees half a file. A row that fails
+     * stays unpublished and the relay goes on with the next one; after {@value #ATTEMPTS} failed attempts it gives the
+     * row up with a warning. The business records are written once the transaction commits.
+     *
      * @return the number of events published
      * @throws SQLException when the database cannot answer
-     * @throws IOException when a file cannot be written
      */
-    int relay() throws SQLException, IOException {
+    int relay() throws SQLException {
+        List<String[]> published = new ArrayList<>();
         try (Connection c = dataSource.get().getConnection()) {
             c.setAutoCommit(false);
             List<String[]> rows = new ArrayList<>();
             try (PreparedStatement s = c.prepareStatement(SELECT); ResultSet r = s.executeQuery()) {
                 while (r.next()) {
-                    rows.add(new String[] { r.getString(1), r.getString(2), r.getString(3), r.getString(4) });
+                    String id = r.getString(1);
+                    if (!attempts.skipped(id)) {
+                        rows.add(new String[] { id, r.getString(2), r.getString(3), r.getString(4) });
+                    }
                 }
             }
             for (String[] row : rows) {
-                if (exportDir.isPresent()) {
-                    Files.createDirectories(exportDir.get());
-                    Files.writeString(exportDir.get().resolve(row[0] + ".json"), row[3], StandardCharsets.UTF_8);
+                try {
+                    export(row[0], row[3]);
+                } catch (IOException | RuntimeException e) {
+                    if (attempts.failed(row[0])) {
+                        Log.warnf("the outbox relay gives up event %s after %d attempts: %s", row[0], ATTEMPTS,
+                                e.getMessage());
+                    }
+                    continue;
                 }
                 try (PreparedStatement s = c.prepareStatement(MARK)) {
-                    s.setObject(1, java.util.UUID.fromString(row[0]));
+                    s.setObject(1, UUID.fromString(row[0]));
                     s.executeUpdate();
                 }
-                records.published(row[0], row[1], row[2]);
+                attempts.succeeded(row[0]);
+                published.add(row);
             }
             c.commit();
-            return rows.size();
         }
+        published.forEach(row -> records.published(row[0], row[1], row[2]));
+        return published.size();
+    }
+
+    private void export(String id, String payload) throws IOException {
+        if (exportDir.isEmpty()) {
+            return;
+        }
+        Path dir = Files.createDirectories(exportDir.get());
+        Path tmp = Files.createTempFile(dir, "." + id, ".tmp");
+        Files.writeString(tmp, payload, StandardCharsets.UTF_8);
+        Files.move(tmp, dir.resolve(id + ".json"), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
 }

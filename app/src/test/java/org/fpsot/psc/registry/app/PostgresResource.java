@@ -50,6 +50,8 @@ public class PostgresResource implements QuarkusTestResourceLifecycleManager {
             config.put("quarkus.datasource." + ds + ".username", db.getUsername());
             config.put("quarkus.datasource." + ds + ".password", db.getPassword());
         }
+        // The run-time key that opens the fixtures of the test build.
+        config.put("fpsot.app.fixtures", "true");
         if (Modes.embedded()) {
             config.put("fpsot.registry.clock", "fixed");
             config.put("fpsot.registry.clock-fixed-at", CLOCK_START);

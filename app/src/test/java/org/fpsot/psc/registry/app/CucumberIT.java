@@ -38,7 +38,7 @@ class CucumberIT {
 
     private static byte run(String language) {
         if (Modes.remote()) {
-            assumeTrue(RegistryServerResource.imagePresent(), "the image of the embedded build is absent");
+            assumeTrue(RegistryServerResource.running(), "the image is absent and -Dfpsot.app.allow-missing-image=true");
         }
         String tags = Modes.remote() ? "(@CAP-501 or @CAP-507) and not @mode-embedded" : "not @mode-remote";
         Path report = Path.of(System.getProperty("fpsot.app.basedir", "."), "target", "cucumber",

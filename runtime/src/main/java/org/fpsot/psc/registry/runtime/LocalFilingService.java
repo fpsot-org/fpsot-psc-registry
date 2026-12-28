@@ -620,8 +620,11 @@ public class LocalFilingService implements FilingService {
             }
             c.ends().forEach(r -> out.add(new RowChange(r.kind(), r.entityId(), RowChange.Change.ENDED)));
         }
+        // Two destroyed filings may have opened the same row, such as an issue and its correction: one row each.
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
         for (Tombstone t : destroyed) {
-            t.opened().forEach(r -> out.add(new RowChange(r.kind(), r.entityId(), RowChange.Change.DESTROYED)));
+            t.opened().stream().filter(r -> seen.add(r.kind().code() + "/" + r.entityId()))
+                    .forEach(r -> out.add(new RowChange(r.kind(), r.entityId(), RowChange.Change.DESTROYED)));
         }
         return out;
     }

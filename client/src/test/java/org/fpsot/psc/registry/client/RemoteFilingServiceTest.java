@@ -226,6 +226,14 @@ class RemoteFilingServiceTest {
     }
 
     @Test
+    void anotherIllegalArgumentOfTheClientIsNotTurnedIntoUnavailability() {
+        IllegalArgumentException other = new IllegalArgumentException("some other client failure");
+        client.answerByThrowing(other);
+        assertSame(other, assertThrows(IllegalArgumentException.class,
+                () -> service.chain(new RegisterCode("pleasure-craft-licenses"))));
+    }
+
+    @Test
     void aSubmissionWithoutAKeyOrARequestIsInvalidAndNeverSent() {
         assertInstanceOf(SubmitResult.Invalid.class, service.submit(request(), null));
         assertInstanceOf(SubmitResult.Invalid.class, service.submit(null, KEY));

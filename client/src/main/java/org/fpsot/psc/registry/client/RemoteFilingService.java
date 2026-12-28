@@ -93,6 +93,9 @@ public class RemoteFilingService implements FilingService {
     private static final TypeReference<List<ChainEntry>> CHAIN = new TypeReference<>() {
     };
 
+    /** The start of the message of the Quarkus REST client when it has no address. */
+    static final String NO_ADDRESS = "Unable to determine the proper baseUrl/baseUri";
+
     private final FilingClient client;
 
     RemoteFilingService(@RestClient FilingClient client) {
@@ -257,9 +260,11 @@ public class RemoteFilingService implements FilingService {
         } catch (ProcessingException e) {
             // The transport failed: a refused connection, a reset, a read timeout of the client.
             throw new RegistryUnavailableException(0, "the registry cannot be reached: " + e.getMessage(), e);
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            // The client could not be built, such as without quarkus.rest-client.registry.url. The bodies are
-            // written before the call, so nothing else in the call throws these.
+        } catch (IllegalArgumentException e) {
+            // The client could not be built without quarkus.rest-client.registry.url. Any other failure is not ours.
+            if (e.getMessage() == null || !e.getMessage().startsWith(NO_ADDRESS)) {
+                throw e;
+            }
             throw new RegistryUnavailableException(0, "the registry client is not configured: " + e.getMessage(), e);
         } catch (WebApplicationException e) {
             response = e.getResponse();

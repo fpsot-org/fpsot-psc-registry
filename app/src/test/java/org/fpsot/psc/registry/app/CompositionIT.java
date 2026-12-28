@@ -5,7 +5,6 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.hasItems;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.sql.SQLException;
 
@@ -26,14 +25,19 @@ class CompositionIT {
 
     @Test
     void bothCapabilitiesAnswer() {
-        assumeTrue(Modes.embedded(), "the registry API is served in embedded mode only");
-        given().redirects().follow(false).get("/registry/v1/openapi").then().statusCode(303);
+        // Remote mode serves no route of the registry (CAP-507).
+        given().redirects().follow(false).get("/registry/v1/openapi").then().statusCode(Modes.embedded() ? 303 : 404);
         given().get("/notice/v1/periods").then().statusCode(200);
     }
 
     @Test
     void eachCapabilityHasItsOwnMigrationHistory() throws SQLException {
-        assumeTrue(Modes.embedded(), "the remote build keeps no registry schema");
+        if (Modes.remote()) {
+            // The remote build keeps no registry database: Flyway never creates the schema.
+            assertEquals(0, PostgresResource.count("information_schema.schemata WHERE schema_name = 'registry'"));
+            assertEquals(1, PostgresResource.count("notice.flyway_schema_history WHERE success AND type = 'SQL'"));
+            return;
+        }
         assertEquals(6, PostgresResource.count("registry.flyway_schema_history WHERE success AND type = 'SQL'"));
         assertEquals(1, PostgresResource.count("notice.flyway_schema_history WHERE success AND type = 'SQL'"));
     }

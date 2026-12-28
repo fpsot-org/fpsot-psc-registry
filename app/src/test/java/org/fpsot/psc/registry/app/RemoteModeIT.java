@@ -28,7 +28,7 @@ class RemoteModeIT {
     @BeforeEach
     void remoteOnly() {
         assumeTrue(Modes.remote(), "a test of the remote build");
-        assumeTrue(RegistryServerResource.imagePresent(), "the image of the embedded build is absent");
+        assumeTrue(RegistryServerResource.running(), "the image is absent and -Dfpsot.app.allow-missing-image=true");
     }
 
     @Test
