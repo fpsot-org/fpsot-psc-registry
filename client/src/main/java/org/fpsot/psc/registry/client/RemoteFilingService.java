@@ -113,7 +113,8 @@ public class RemoteFilingService implements FilingService {
         if (request == null) {
             return new SubmitResult.Invalid(List.of("a filing request is required"));
         }
-        Answer a = call(() -> client.submit(key.value(), ClientJson.write(request)));
+        byte[] body = ClientJson.write(request);
+        Answer a = call(() -> client.submit(key.value(), body));
         return switch (a.status()) {
             case 201 -> new SubmitResult.Accepted(a.read(Filing.class));
             case 200 -> new SubmitResult.Duplicate(a.read(Filing.class));
@@ -131,7 +132,8 @@ public class RemoteFilingService implements FilingService {
     @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
             NullPointerException.class })
     public CompletionResult complete(FilingId filingId, IdempotencyKey key, CompletionRequest request) {
-        Answer a = call(() -> client.complete(filingId.value(), key.value(), ClientJson.write(request)));
+        byte[] body = ClientJson.write(request);
+        Answer a = call(() -> client.complete(filingId.value(), key.value(), body));
         if (a.status() == 200) {
             Filing filing = a.read(Filing.class);
             if (filing.processingStatus() == ProcessingStatus.REJECTED) {
@@ -150,7 +152,8 @@ public class RemoteFilingService implements FilingService {
     @CircuitBreaker(skipOn = { RegistryProblemException.class, IllegalArgumentException.class,
             NullPointerException.class })
     public WithdrawResult withdraw(FilingId filingId, IdempotencyKey key, Actor actor) {
-        Answer a = call(() -> client.withdraw(filingId.value(), key.value(), ClientJson.write(Map.of("actor", actor))));
+        byte[] body = ClientJson.write(Map.of("actor", actor));
+        Answer a = call(() -> client.withdraw(filingId.value(), key.value(), body));
         if (a.status() == 200) {
             return new WithdrawResult.Withdrawn(a.read(Filing.class));
         }
@@ -206,7 +209,8 @@ public class RemoteFilingService implements FilingService {
         put(body, "mode", request.mode());
         put(body, "keys", request.keys());
         put(body, "validAt", request.validAt());
-        Answer a = call(() -> client.search(request.registerCode(), key.value(), ClientJson.write(body)));
+        byte[] bytes = ClientJson.write(body);
+        Answer a = call(() -> client.search(request.registerCode(), key.value(), bytes));
         return a.status() == 200 ? a.read(SearchRecord.class) : a.unexpected();
     }
 
@@ -222,7 +226,8 @@ public class RemoteFilingService implements FilingService {
         put(body, "accessPolicy", request.accessPolicy());
         put(body, "validAt", request.validAt());
         put(body, "recordedAt", request.recordedAt());
-        Answer a = call(() -> client.extract(request.registerCode(), key.value(), ClientJson.write(body)));
+        byte[] bytes = ClientJson.write(body);
+        Answer a = call(() -> client.extract(request.registerCode(), key.value(), bytes));
         return a.status() == 201 || a.status() == 200 ? a.read(Extract.class) : a.unexpected();
     }
 
@@ -252,6 +257,10 @@ public class RemoteFilingService implements FilingService {
         } catch (ProcessingException e) {
             // The transport failed: a refused connection, a reset, a read timeout of the client.
             throw new RegistryUnavailableException(0, "the registry cannot be reached: " + e.getMessage(), e);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            // The client could not be built, such as without quarkus.rest-client.registry.url. The bodies are
+            // written before the call, so nothing else in the call throws these.
+            throw new RegistryUnavailableException(0, "the registry client is not configured: " + e.getMessage(), e);
         } catch (WebApplicationException e) {
             response = e.getResponse();
             if (response == null) {

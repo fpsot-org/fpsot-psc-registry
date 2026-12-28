@@ -214,6 +214,18 @@ class RemoteFilingServiceTest {
     }
 
     @Test
+    void aClientWithoutAnAddressIsUnavailable() {
+        // The words of the Quarkus REST client when no quarkus.rest-client.registry.url is set.
+        IllegalArgumentException noUrl = new IllegalArgumentException(
+                "Unable to determine the proper baseUrl/baseUri. Consider registering using @RegisterRestClient");
+        client.answerByThrowing(noUrl);
+        RegistryUnavailableException e = assertThrows(RegistryUnavailableException.class,
+                () -> service.chain(new RegisterCode("pleasure-craft-licenses")));
+        assertEquals(0, e.status());
+        assertSame(noUrl, e.getCause());
+    }
+
+    @Test
     void aSubmissionWithoutAKeyOrARequestIsInvalidAndNeverSent() {
         assertInstanceOf(SubmitResult.Invalid.class, service.submit(request(), null));
         assertInstanceOf(SubmitResult.Invalid.class, service.submit(null, KEY));
