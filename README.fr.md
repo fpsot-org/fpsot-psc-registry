@@ -221,7 +221,8 @@ Après la publication, une demande de tirage règle les POM sur `release.next-ve
 
 L’étape Maven Central ne s’exécute que si la variable de dépôt `CENTRAL_NAMESPACE_VERIFIED` vaut `true`.
 Tant que le portail Central n’a pas vérifié l’espace de noms `org.fpsot`, le flux saute cette tâche.
-Quand la variable vaut `true`, une personne relance toutes les tâches de l’exécution de l’étiquette.
+Quand la variable vaut `true`, une personne relance la tâche `central` ignorée de l’exécution de l’étiquette.
+Relancer tout le flux signerait et attesterait de nouveau les fichiers.
 Les environnements `release` et `central` détiennent les secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `CENTRAL_USERNAME` et `CENTRAL_TOKEN`.
 
 ## Licence

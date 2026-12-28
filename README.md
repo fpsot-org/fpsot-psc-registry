@@ -220,7 +220,8 @@ After the release, a pull request sets the POMs to `release.next-version`.
 
 The Maven Central step runs only when the repository variable `CENTRAL_NAMESPACE_VERIFIED` is `true`.
 Until the Central Portal verifies the namespace `org.fpsot`, the workflow skips that job.
-Once the variable is `true`, a person re-runs all the jobs of the run of the tag.
+Once the variable is `true`, a person re-runs the skipped `central` job of the run of the tag.
+A re-run of the whole workflow would sign and attest the files again.
 The environments `release` and `central` hold the secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `CENTRAL_USERNAME` and `CENTRAL_TOKEN`.
 
 ## License
