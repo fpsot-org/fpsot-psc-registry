@@ -6,7 +6,7 @@ CREATE TABLE registry.chain_entry (
     register_code varchar(63) NOT NULL,
     sequence bigint NOT NULL,
     filing_id uuid NOT NULL,
-    commitment char(64) NOT NULL,
+    commitment varchar(64) NOT NULL,
     CONSTRAINT chain_entry_pk PRIMARY KEY (register_code, sequence),
     CONSTRAINT chain_entry_filing_uq UNIQUE (filing_id)
 );

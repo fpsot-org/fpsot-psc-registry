@@ -119,13 +119,10 @@ class JpaChainStore implements ChainStore {
 
     @Override
     public void saveCheckpoint(String shard, Checkpoint checkpoint) {
-        LogCheckpointEntity.Key key = new LogCheckpointEntity.Key(shard, checkpoint.treeSize());
-        if (em.find(LogCheckpointEntity.class, key) == null) {
-            LogCheckpointEntity e = new LogCheckpointEntity();
-            e.id = key;
-            e.rootHash = checkpoint.rootHash();
-            em.persist(e);
-        }
+        // Two readers of the log may store the same checkpoint at once; the second insert does nothing.
+        em.createNativeQuery("INSERT INTO registry.log_checkpoint (shard, tree_size, root_hash) VALUES (?1, ?2, ?3) "
+                + "ON CONFLICT DO NOTHING").setParameter(1, shard).setParameter(2, checkpoint.treeSize())
+                .setParameter(3, checkpoint.rootHash()).executeUpdate();
     }
 
     @Override

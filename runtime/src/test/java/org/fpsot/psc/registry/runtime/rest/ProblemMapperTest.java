@@ -58,6 +58,17 @@ class ProblemMapperTest {
     }
 
     @Test
+    void anUnexpectedExceptionIsAn500WithNoText() {
+        Response npe = ProblemMapper.toResponse(new NullPointerException("secret.field"), List.of());
+        Response other = ProblemMapper.toResponse(new IllegalStateException("secret state"), List.of());
+
+        assertEquals(500, npe.getStatus());
+        assertEquals(500, other.getStatus());
+        assertTrue(text(npe).contains("https://fpsot.org/problems/internal-error"), text(npe));
+        assertTrue(!text(npe).contains("secret") && !text(other).contains("secret"), text(npe));
+    }
+
+    @Test
     void refusalsMapToTheirProblemTypes() {
         assertEquals(Problem.NOT_FOUND, ProblemMapper.of(RefusalReason.NOT_FOUND));
         assertEquals(Problem.FORBIDDEN, ProblemMapper.of(RefusalReason.FORBIDDEN));

@@ -46,8 +46,9 @@ interface FilingStore {
      *
      * @param filing the new form of the filing
      * @param rejectionReason the reason of a rejection, or null
+     * @param sealedBytes the exact bytes that the seal covers, for a final status, or null
      */
-    void update(Filing filing, String rejectionReason);
+    void update(Filing filing, String rejectionReason, byte[] sealedBytes);
 
     /**
      * Returns the reason that a rejected filing was given.

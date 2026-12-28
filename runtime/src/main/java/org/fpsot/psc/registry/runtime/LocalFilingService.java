@@ -304,12 +304,20 @@ public class LocalFilingService implements FilingService {
             return currentCompletion(id);
         }
         Optional<Filing> found = filings.findForUpdate(id);
+        // A request with the same key may have held the row until now: replay its answer.
+        Optional<FilingStore.KeyRecord> meanwhile = live(filings.key(COMPLETE, id, key.value()), now);
+        if (meanwhile.isPresent()) {
+            checkReplay(meanwhile.get(), digest);
+            return currentCompletion(id);
+        }
         if (found.isEmpty()) {
             return chain.tombstone(id).isPresent()
                     ? new CompletionResult.Refused(RefusalReason.FINAL_STATUS, "filing " + id + " was destroyed")
                     : new CompletionResult.Refused(RefusalReason.NOT_FOUND, "no filing " + id);
         }
         Filing filing = found.get();
+        // REG-030: one filing of a register at a time; the lock order is filing row, then register.
+        filings.lockRegister(filing.registerCode());
         if (FilingStatusMachine.isFinal(filing.processingStatus())) {
             return new CompletionResult.Refused(RefusalReason.FINAL_STATUS,
                     "filing " + id + " is already " + filing.processingStatus().code());
@@ -331,7 +339,12 @@ public class LocalFilingService implements FilingService {
             CompletionResult result = request.target() == ProcessingStatus.REJECTED
                     ? reject(filing, now, request.reason(), List.of())
                     : completeFiling(filing, reg, now);
-            filings.finish(COMPLETE, id, key.value(), id, now);
+            if (result instanceof CompletionResult.Refused) {
+                // A referred decision leaves the filing open: the same key may complete it later.
+                filings.release(COMPLETE, id, key.value());
+            } else {
+                filings.finish(COMPLETE, id, key.value(), id, now);
+            }
             return result;
         } catch (RuntimeException e) {
             filings.release(COMPLETE, id, key.value());
@@ -541,7 +554,8 @@ public class LocalFilingService implements FilingService {
      * Gives a filing its final status, the next sequence of its register and the commitment before it (REG-030).
      *
      * <p>
-     * It takes the lock of the register, which the transaction keeps until it ends, so that sequences have no gap.
+     * The caller holds the lock of the register (REG-030); taking it again here is harmless, as the lock is
+     * reentrant, and keeps every final status behind it.
      */
     private Filing sequenced(Filing filing, ProcessingStatus status, Instant now, DeadlineStatus deadlineStatus,
             List<String> decisionIds, FilingChanges changes) {
@@ -554,10 +568,11 @@ public class LocalFilingService implements FilingService {
 
     /** Seals and logs a filing in its final status, appends its chain entry and keeps its salt (REG-031, REG-032). */
     private Filing sealAndStore(Filing done, String rejectionReason) {
-        Seal seal = seals.seal(done.id(), Canonical.bytes(done));
+        byte[] sealed = Canonical.bytes(done);
+        Seal seal = seals.seal(done.id(), sealed);
         chain.append(new ChainEntry(done.registerCode(), done.sequence(), done.id(), seal.commitment()));
         chain.saveSalt(done.id(), seal.salt());
-        filings.update(done, rejectionReason);
+        filings.update(done, rejectionReason, sealed);
         return done;
     }
 
@@ -602,18 +617,21 @@ public class LocalFilingService implements FilingService {
         Optional<FilingStore.KeyRecord> seen = live(filings.key(WITHDRAW, id, key.value()), now);
         if (seen.isPresent()) {
             checkReplay(seen.get(), digest);
-            return filings.find(id).filter(f -> f.processingStatus() == ProcessingStatus.WITHDRAWN)
-                    .<WithdrawResult> map(WithdrawResult.Withdrawn::new)
-                    .orElseGet(() -> new WithdrawResult.Refused(RefusalReason.INVALID_TRANSITION,
-                            "filing " + id + " is not withdrawn"));
+            return currentWithdrawal(id);
         }
         Optional<Filing> found = filings.findForUpdate(id);
+        Optional<FilingStore.KeyRecord> meanwhile = live(filings.key(WITHDRAW, id, key.value()), now);
+        if (meanwhile.isPresent()) {
+            checkReplay(meanwhile.get(), digest);
+            return currentWithdrawal(id);
+        }
         if (found.isEmpty()) {
             return new WithdrawResult.Refused(
                     chain.tombstone(id).isPresent() ? RefusalReason.FINAL_STATUS : RefusalReason.NOT_FOUND,
                     "no filing " + id + " to withdraw");
         }
         Filing filing = found.get();
+        filings.lockRegister(filing.registerCode());
         if (FilingStatusMachine.isFinal(filing.processingStatus())) {
             return new WithdrawResult.Refused(RefusalReason.FINAL_STATUS,
                     "filing " + id + " is already " + filing.processingStatus().code());
@@ -640,6 +658,13 @@ public class LocalFilingService implements FilingService {
             filings.release(WITHDRAW, id, key.value());
             throw e;
         }
+    }
+
+    private WithdrawResult currentWithdrawal(String id) {
+        return filings.find(id).filter(f -> f.processingStatus() == ProcessingStatus.WITHDRAWN)
+                .<WithdrawResult> map(WithdrawResult.Withdrawn::new)
+                .orElseGet(() -> new WithdrawResult.Refused(RefusalReason.INVALID_TRANSITION,
+                        "filing " + id + " is not withdrawn"));
     }
 
     // ---- Reads --------------------------------------------------------------------------------------------------

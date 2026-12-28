@@ -83,7 +83,8 @@ public interface RegistryConfig {
      *
      * <p>
      * The value {@code system} reads the system clock. The value {@code fixed} starts at {@code clock-fixed-at} and
-     * moves only when a test sets it, for test builds only (TST-029).
+     * moves only when a test sets it (TST-029). It is for test builds only: the deployment module fails the build
+     * when {@code fixed} is set in the {@code prod} profile.
      *
      * @return the clock kind
      */

@@ -14,7 +14,6 @@ import jakarta.transaction.Transactional.TxType;
 
 import org.fpsot.psc.registry.model.Filing;
 import org.fpsot.psc.registry.model.ProcessingStatus;
-import org.fpsot.psc.registry.rules.Canonical;
 import org.fpsot.psc.registry.runtime.entity.FilingEntity;
 import org.fpsot.psc.registry.runtime.entity.IdempotencyRecordEntity;
 
@@ -43,17 +42,17 @@ class JpaFilingStore implements FilingStore {
 
     @Override
     public void insert(Filing filing, String idempotencyKey) {
-        em.persist(toEntity(filing, idempotencyKey, null));
+        em.persist(toEntity(filing, idempotencyKey, null, null));
     }
 
     @Override
-    public void update(Filing filing, String rejectionReason) {
+    public void update(Filing filing, String rejectionReason, byte[] sealedBytes) {
         FilingEntity stored = em.find(FilingEntity.class, UUID.fromString(filing.id()));
         if (stored == null) {
             throw new IllegalStateException("no filing " + filing.id() + " to update");
         }
         em.merge(toEntity(filing, stored.idempotencyKey,
-                rejectionReason != null ? rejectionReason : stored.rejectionReason));
+                rejectionReason != null ? rejectionReason : stored.rejectionReason, sealedBytes));
     }
 
     @Override
@@ -120,7 +119,8 @@ class JpaFilingStore implements FilingStore {
         return Json.read(e.document, Filing.class);
     }
 
-    private static FilingEntity toEntity(Filing f, String idempotencyKey, String rejectionReason) {
+    private static FilingEntity toEntity(Filing f, String idempotencyKey, String rejectionReason,
+            byte[] sealedBytes) {
         FilingEntity e = new FilingEntity();
         e.id = UUID.fromString(f.id());
         e.registerCode = f.registerCode();
@@ -139,7 +139,7 @@ class JpaFilingStore implements FilingStore {
         e.idempotencyKey = idempotencyKey;
         e.rejectionReason = rejectionReason;
         e.document = Json.write(f);
-        e.sealedBytes = f.processingStatus() == ProcessingStatus.COMPLETED ? Canonical.bytes(f) : null;
+        e.sealedBytes = sealedBytes == null ? null : sealedBytes.clone();
         return e;
     }
 }

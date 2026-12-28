@@ -100,7 +100,7 @@ interface ChainStore {
     List<String> shards(String registerCode);
 
     /**
-     * Stores a checkpoint of a shard.
+     * Stores a checkpoint of a shard, unless the same checkpoint is already stored, even by a concurrent caller.
      *
      * @param shard the origin of the shard
      * @param checkpoint the checkpoint

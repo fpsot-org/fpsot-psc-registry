@@ -37,7 +37,7 @@ final class ServiceFixture {
     final SettableClock clock = new SettableClock(SUBMITTED);
     final List<RegistryEvent> fired = new ArrayList<>();
     final SimpleMeterRegistry meters = new SimpleMeterRegistry();
-    final RegistryCatalog catalog = RegistryCatalog.defaults();
+    RegistryCatalog catalog = RegistryCatalog.defaults();
     DecisionService decisions = request -> new DecisionResult.Decided(UuidV7.next(), "granted");
     AuthorizationEngine authorization = (actor, action, resource) -> actor.roles().contains("registrar");
 
@@ -81,6 +81,22 @@ final class ServiceFixture {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Reads the changes of a filing from JSON. */
+    static FilingChanges changes(String json) {
+        try {
+            return Canonical.reader().readValue(json.getBytes(StandardCharsets.UTF_8), FilingChanges.class);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** A request of another type for Alex, on the base of the license issue. */
+    static FilingRequest.Builder request(String filingType, FilingCategory category, Instant effectiveAt) {
+        return FilingRequest.builder(REGISTER, filingType, category, effectiveAt, "acct-3e90b5", ALEX,
+                new FilingAuthority(AuthorityKind.OWN_BEHALF, null, null, null))
+                .parties(List.of(new FilingParty(ALEX, "applicant")));
     }
 
     static InputStream resource(String path) {

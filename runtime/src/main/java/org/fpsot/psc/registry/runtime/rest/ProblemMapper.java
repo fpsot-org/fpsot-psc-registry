@@ -134,7 +134,7 @@ public final class ProblemMapper {
                     acceptable);
             case IllegalArgumentException e -> problem(Problem.VALIDATION_FAILED, e.getMessage(), List.of(),
                     acceptable);
-            case NullPointerException e -> problem(Problem.VALIDATION_FAILED, e.getMessage(), List.of(), acceptable);
+            // Anything else, a NullPointerException included, is a fault of the server: no text of it leaves.
             default -> {
                 LOG.error("the registry failed to answer a request", error);
                 yield problem(Problem.INTERNAL_ERROR, null, List.of(), acceptable);

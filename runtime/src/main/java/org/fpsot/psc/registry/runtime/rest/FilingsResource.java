@@ -39,6 +39,20 @@ public class FilingsResource {
 
     private final FilingService filings;
 
+    /** Reads a filing id from the path; a value that is not a lowercase UUID names no filing. */
+    private static Optional<FilingId> id(String value) {
+        try {
+            return Optional.of(new FilingId(value));
+        } catch (IllegalArgumentException | NullPointerException e) {
+            return Optional.empty();
+        }
+    }
+
+    private static Response unknown(String filingId, HttpHeaders headers) {
+        return ProblemMapper.problem(Problem.NOT_FOUND, "no filing " + filingId, List.of(),
+                headers.getAcceptableLanguages());
+    }
+
     FilingsResource(FilingService filings) {
         this.filings = filings;
     }
@@ -91,10 +105,13 @@ public class FilingsResource {
     @Extension(name = "x-smallrye-profile-registry", value = "")
     public Response filing(@PathParam("filingId") String filingId, @Context HttpHeaders headers) {
         return ProblemMapper.guard(headers, () -> {
-            Optional<FilingView> view = filings.filing(new FilingId(filingId));
+            Optional<FilingId> id = id(filingId);
+            if (id.isEmpty()) {
+                return unknown(filingId, headers);
+            }
+            Optional<FilingView> view = filings.filing(id.get());
             if (view.isEmpty()) {
-                return ProblemMapper.problem(Problem.NOT_FOUND, "no filing " + filingId, List.of(),
-                        headers.getAcceptableLanguages());
+                return unknown(filingId, headers);
             }
             return switch (view.get()) {
                 case FilingView.Present p -> Bodies.ok(p.filing());
@@ -122,7 +139,11 @@ public class FilingsResource {
     public Response complete(@PathParam("filingId") String filingId,
             @HeaderParam(IdempotencyFilter.HEADER) String key, byte[] body, @Context HttpHeaders headers) {
         return ProblemMapper.guard(headers, () -> {
-            CompletionResult r = filings.complete(new FilingId(filingId), new IdempotencyKey(key),
+            Optional<FilingId> id = id(filingId);
+            if (id.isEmpty()) {
+                return unknown(filingId, headers);
+            }
+            CompletionResult r = filings.complete(id.get(), new IdempotencyKey(key),
                     Bodies.read(body, CompletionRequest.class));
             return switch (r) {
                 case CompletionResult.Completed c -> Bodies.ok(c.filing());
@@ -152,8 +173,12 @@ public class FilingsResource {
     public Response withdraw(@PathParam("filingId") String filingId,
             @HeaderParam(IdempotencyFilter.HEADER) String key, byte[] body, @Context HttpHeaders headers) {
         return ProblemMapper.guard(headers, () -> {
+            Optional<FilingId> id = id(filingId);
+            if (id.isEmpty()) {
+                return unknown(filingId, headers);
+            }
             Actor actor = Bodies.convert(Bodies.tree(body).path("actor"), Actor.class);
-            WithdrawResult r = filings.withdraw(new FilingId(filingId), new IdempotencyKey(key), actor);
+            WithdrawResult r = filings.withdraw(id.get(), new IdempotencyKey(key), actor);
             return switch (r) {
                 case WithdrawResult.Withdrawn w -> Bodies.ok(w.filing());
                 case WithdrawResult.Refused f -> ProblemMapper.problem(ProblemMapper.of(f.reason()), f.message(),

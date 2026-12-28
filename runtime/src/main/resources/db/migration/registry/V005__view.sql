@@ -19,7 +19,7 @@ CREATE TABLE registry.extract (
     extract_type varchar(63) NOT NULL,
     issued_at timestamptz NOT NULL,
     salt bytea NOT NULL,
-    commitment char(64) NOT NULL,
+    commitment varchar(64) NOT NULL,
     document jsonb NOT NULL,
     CONSTRAINT extract_pk PRIMARY KEY (id)
 );

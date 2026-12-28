@@ -35,6 +35,11 @@ final class InMemoryStores implements FilingStore, ChainStore, VersionStore, Rec
     final Map<String, SearchRecord> searches = new LinkedHashMap<>();
     final Map<String, Extract> extracts = new LinkedHashMap<>();
     final List<OutboxRow> outbox = new ArrayList<>();
+    final Map<String, byte[]> sealed = new HashMap<>();
+    /** The store calls that matter for the lock order, in order. */
+    final List<String> calls = new ArrayList<>();
+    /** Runs once inside the next findForUpdate, to stand for a concurrent request that held the row. */
+    Runnable onFindForUpdate;
 
     @Override
     public Optional<Filing> find(String id) {
@@ -43,6 +48,12 @@ final class InMemoryStores implements FilingStore, ChainStore, VersionStore, Rec
 
     @Override
     public Optional<Filing> findForUpdate(String id) {
+        calls.add("findForUpdate");
+        Runnable hook = onFindForUpdate;
+        onFindForUpdate = null;
+        if (hook != null) {
+            hook.run();
+        }
         return find(id);
     }
 
@@ -54,8 +65,11 @@ final class InMemoryStores implements FilingStore, ChainStore, VersionStore, Rec
     }
 
     @Override
-    public void update(Filing filing, String rejectionReason) {
+    public void update(Filing filing, String rejectionReason, byte[] sealedBytes) {
         filings.put(filing.id(), filing);
+        if (sealedBytes != null) {
+            sealed.put(filing.id(), sealedBytes.clone());
+        }
         if (rejectionReason != null) {
             rejectionReasons.put(filing.id(), rejectionReason);
         }
@@ -70,10 +84,12 @@ final class InMemoryStores implements FilingStore, ChainStore, VersionStore, Rec
     public void delete(String id) {
         filings.remove(id);
         salts.remove(id);
+        sealed.remove(id);
     }
 
     @Override
     public List<Filing> completed(String registerCode) {
+        calls.add("completed");
         return filings.values().stream()
                 .filter(f -> f.registerCode().equals(registerCode)
                         && f.processingStatus() == ProcessingStatus.COMPLETED)
@@ -82,6 +98,7 @@ final class InMemoryStores implements FilingStore, ChainStore, VersionStore, Rec
 
     @Override
     public void lockRegister(String registerCode) {
+        calls.add("lockRegister");
         Objects.requireNonNull(registerCode);
     }
 
@@ -141,6 +158,7 @@ final class InMemoryStores implements FilingStore, ChainStore, VersionStore, Rec
 
     @Override
     public List<Tombstone> tombstones(String registerCode) {
+        calls.add("tombstones");
         return tombstones.stream().filter(t -> t.registerCode().equals(registerCode)).toList();
     }
 
