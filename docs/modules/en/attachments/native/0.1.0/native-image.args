@@ -35,7 +35,6 @@
 -H:-UnlockExperimentalVMOptions
 --parallelism=8
 -J-XX:TieredStopAtLevel=1
--H:BuildOutputJSONFile=native-build-output.json
 -H:+UnlockExperimentalVMOptions
 -H:+AllowFoldMethods
 -H:-UnlockExperimentalVMOptions

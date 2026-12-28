@@ -1,0 +1,20 @@
+Remote mode, native executable, fpsot-psc-registry 0.1.0
+Date: 2026-12-28
+
+Command:
+./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=false -Dfpsot.app.mode=remote
+
+Builder: quay.io/quarkus/ubi9-quarkus-mandrel-builder-image@sha256:cbceaaeb4d048a7ae67137a111a0e5573fdd8d2b3f2c035df2a92ad487e038f4
+Same native arguments as native-image.args; the build property fpsot.registry.mode is remote.
+The registry server of the tests is the JVM test image of the embedded build (0.1.0-SNAPSHOT-test).
+
+native-image: 64 s, peak resident memory 5.13 GB, executable 104,569,912 bytes.
+Whole command: 3 min 12 s.
+
+Integration tests against the native executable (test profile):
+  CompositionIT        3 run, 3 passed
+  CucumberIT           2 run, 2 passed (2 scenarios per language: CAP-501 remote, CAP-507)
+  RemoteModeIT         2 run, 2 passed
+  RemoteModeNoUrlIT    1 run, 1 passed
+  Embedded-only tests  14 skipped
+  Total                22 run, 0 failures, 0 errors, 14 skipped

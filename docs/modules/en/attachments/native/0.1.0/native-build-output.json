@@ -1,29 +1,29 @@
 {
   "resource_usage": {
     "memory": {
-      "peak_rss_bytes": 5183270912
+      "peak_rss_bytes": 5122494464
     },
     "garbage_collection": {
-      "count": 1900,
-      "total_secs": 5.186,
+      "count": 1859,
+      "total_secs": 5.324,
       "max_heap": 5726797824
     },
     "cpu": {
-      "load": 6.157730109080516,
+      "load": 6.055931025770591,
       "parallelism": 8
     },
-    "total_secs": 62.604102427
+    "total_secs": 62.909067365000006
   },
   "image_details": {
     "code_area": {
-      "bytes": 50636544,
-      "compilation_units": 66539
+      "bytes": 50633792,
+      "compilation_units": 66538
     },
-    "total_bytes": 107899728,
+    "total_bytes": 107899632,
     "image_heap": {
       "bytes": 51052544,
       "objects": {
-        "count": 539716
+        "count": 539595
       },
       "resources": {
         "bytes": 0,
@@ -45,7 +45,7 @@
   },
   "analysis_results": {
     "types": {
-      "total": 28878,
+      "total": 28880,
       "reflection": 8286,
       "jni": 63,
       "reachable": 25391
@@ -53,10 +53,10 @@
     "methods": {
       "foreign_upcalls": 0,
       "foreign_downcalls": 0,
-      "total": 228906,
+      "total": 228390,
       "reflection": 10252,
       "jni": 55,
-      "reachable": 119448
+      "reachable": 119447
     },
     "fields": {
       "total": 61712,
