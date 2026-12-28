@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Builds the documentation of this repository alone, as the docs job of build.yml does:
+#   corepack pnpm@9.15.4 dlx antora@3.1.10 docs/antora-playbook.yml
+# The site of fpsot.org aggregates the component with its own playbook.
+site:
+  title: FPSOT registry capability
+  start_page: fpsot-psc-registry:en:index.adoc
+content:
+  sources:
+    - url: ./..
+      branches: HEAD
+      start_path: docs
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+output:
+  dir: ./../target/antora/site
+runtime:
+  cache_dir: ./../target/antora/cache
+  log:
+    failure_level: warn

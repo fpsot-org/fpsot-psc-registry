@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The check of a release pull request, after the Quarkiverse pre-release workflow: a pull request
+# that changes .github/project.yml prepares the release that its current-version names. It sets
+# every POM to that version, gives CHANGELOG.md its section, and names the next version.
+name: pre-release
+on:
+  pull_request:
+    paths:
+      - '.github/project.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  pre-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Not from a fork
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo '::error::A release cannot come from a fork.'
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: xmllint
+        run: command -v xmllint || { sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils; }
+      - name: Versions of project.yml, the POMs and the changelog
+        run: |
+          version="$(bash scripts/check-release-version.sh | tail -n 1)"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+            echo "::error::The tag v$version exists already."
+            exit 1
+          fi
+          echo "Release $version is ready for review." >> "$GITHUB_STEP_SUMMARY"

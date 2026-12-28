@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# zizmor configuration (COD-803, SEC-031), from the example of the code specification.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # The reusable workflows of the foundation follow its major tag v0, which its own
+        # release flow moves after the self-test; every outside action is pinned by hash.
+        "fpsot-org/*": ref-pin
+        "*": hash-pin

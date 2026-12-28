@@ -1,0 +1,356 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The checks of each pull request and of main. The repository ruleset requires build-jvm (25),
+# modes, model, lint-files, matrix-check, docs, workflow-lint, pr-title and signed-commits; the
+# other jobs inform and are not required.
+name: build
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+# A title edit runs pr-title alone, in its own group, so it never cancels a running build.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action == 'edited' && 'title' || 'build' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # Batch mode, no transfer progress, no colors in the logs.
+  MAVEN_ARGS: -B -ntp -Dstyle.color=never
+jobs:
+  pr-title:
+    if: github.event_name == 'pull_request'
+    uses: fpsot-org/GitHub-Actions/.github/workflows/pr-title.yml@v0
+    permissions:
+      pull-requests: read
+
+  signed-commits:
+    if: github.event_name == 'pull_request'
+    uses: fpsot-org/GitHub-Actions/.github/workflows/signed-commits.yml@v0
+    permissions:
+      contents: read
+      pull-requests: read
+
+  build-jvm:
+    if: github.event.action != 'edited'
+    # COD-100 to COD-110, CAP-303: format check, unit and extension tests, enforcer rules, the
+    # declared dependencies and the BOM check. JDK 25 is the build JDK and the required check.
+    # The latest feature release and JDK 21 inform only; JDK 21 lowers the enforcer floor to
+    # check that --release 21 code also builds on a JDK 21.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - java: '25'
+            experimental: false
+            extra: ''
+          # The latest feature release of the JDK; raise it when a new one ships.
+          - java: '27'
+            experimental: true
+            extra: ''
+          - java: '21'
+            experimental: true
+            extra: -Djdk.min.version=21
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Build and test
+        env:
+          EXTRA: ${{ matrix.extra }}
+        # The integration tests run in the modes job. -Dno-format validates the format.
+        run: ./mvnw -T 8 verify -Dno-format -DskipITs ${EXTRA:+"$EXTRA"}
+      # Reports only. The analyzer reads bytecode, so it calls every Quarkus extension unused
+      # (the Quarkus build uses them) and every API that an extension brings undeclared. Making it
+      # fail needs a declared list and an ignore list in each module, planned for v0.2.
+      - name: Declared dependencies (report)
+        if: matrix.java == '25'
+        run: ./mvnw -T 8 dependency:analyze-only -DfailOnWarning=false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: matrix.java == '25'
+        with:
+          go-version-file: tools/bomcheck/go.mod
+          cache: false
+      - name: BOM check (CAP-300, CAP-301)
+        if: matrix.java == '25'
+        working-directory: tools/bomcheck
+        run: go run . ../../bom/target/.flattened-pom.xml
+
+  tools:
+    if: github.event.action != 'edited'
+    # The Go tools of the repository.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [bomcheck, matrixgen]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/${{ matrix.tool }}/go.mod
+          cache: false
+      - name: gofmt, vet and test
+        working-directory: tools/${{ matrix.tool }}
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+          go test -count=1 ./...
+
+  quarkus-compat:
+    if: github.event.action != 'edited'
+    # CAP-305, COD-200: the next Quarkus stream, which informs only. build-jvm covers the
+    # stream of this release, whose BOM the POM imports.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        quarkus: ['4.0.2.1']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Build and test on Quarkus ${{ matrix.quarkus }}
+        env:
+          QUARKUS: ${{ matrix.quarkus }}
+        run: ./mvnw -T 8 verify -DskipITs -Dquarkus.platform.version="$QUARKUS"
+
+  modes:
+    if: github.event.action != 'edited'
+    # CAP-505, CAP-902, TST-035: the integration tests and the Cucumber features in English and
+    # French, in embedded mode, then in remote mode. ConformanceExportIT runs
+    # scripts/run-conformance.sh on the export of the embedded run (REG-108, TST-044). The
+    # embedded build makes the -test image that the remote tests run, so both modes run in this
+    # one job, with Podman as in the proof.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Podman socket for Testcontainers
+        run: |
+          sock="$RUNNER_TEMP/podman.sock"
+          nohup podman system service --time=0 "unix://$sock" >"$RUNNER_TEMP/podman-service.log" 2>&1 &
+          for _ in $(seq 1 30); do [ -S "$sock" ] && break; sleep 1; done
+          test -S "$sock"
+          {
+            echo "DOCKER_HOST=unix://$sock"
+            echo "TESTCONTAINERS_RYUK_DISABLED=true"
+          } >> "$GITHUB_ENV"
+      - name: Embedded mode, and the -test image
+        run: ./mvnw -T 8 -pl app -am verify -Dno-format -Ppodman -Dquarkus.container-image.build=true
+      - name: Remote mode
+        run: ./mvnw -T 8 -pl app -am verify -Dno-format -Dfpsot.app.mode=remote
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: modes-reports
+          path: |
+            **/target/surefire-reports/
+            **/target/failsafe-reports/
+          retention-days: 7
+
+  db-matrix:
+    if: github.event.action != 'edited'
+    # TST-014, COD-700: the integration tests of the assembly on each supported PostgreSQL.
+    # The images are pinned by digest; the tests read them from fpsot.test.postgres.image.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # postgres:17, read 2026-12-28.
+          - postgres: '17'
+            image: postgres@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+          # postgres:18, read 2026-12-28.
+          - postgres: '18'
+            image: postgres@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Build the modules of the assembly
+        run: ./mvnw -T 8 -pl app -am install -Dno-format -DskipTests -DskipITs
+      - name: Integration tests on PostgreSQL ${{ matrix.postgres }}
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: ./mvnw -T 8 -pl app verify -Dno-format -Dfpsot.test.postgres.image="$IMAGE"
+
+  gherkin-check:
+    if: github.event.action != 'edited'
+    # TST-031, TST-032, TST-034, TST-036, CAP-901: the official Gherkin parser and the parity of
+    # the English and French features.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet gherkin-official==43.1.2
+      - run: python3 -I scripts/check-gherkin.py app/src/test/resources/features
+
+  model:
+    if: github.event.action != 'edited'
+    # DMO-014 to DMO-017, CAP-008: lint of the LinkML copies, the generated Java against
+    # generate.py, and the fixtures against their classes. LinkML at the version of spec-check.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet linkml==1.12.1
+      - name: Test the model
+        run: |
+          LINKML_BIN="$(dirname "$(command -v linkml-lint)")" PYTHON="$(command -v python3)" \
+            bash model/test-model.sh
+
+  lint-files:
+    if: github.event.action != 'edited'
+    # COD-014, CAP-603: SPDX headers and the native declaration of every POM.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: xmllint
+        run: command -v xmllint || { sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils; }
+      - run: bash scripts/check-spdx.sh
+      - run: bash scripts/check-native-property.sh
+
+  matrix-check:
+    if: github.event.action != 'edited'
+    # CAP-800, CAP-603, CAP-805: the module matrix of the READMEs, the support-matrix pages and
+    # publiccode.yml against the POMs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet pyyaml==6.0.3
+      - run: python3 -I scripts/check-matrix.py
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/matrixgen/go.mod
+          cache: false
+      - name: The generated tables are current
+        working-directory: tools/matrixgen
+        run: |
+          go build -o "$RUNNER_TEMP/matrixgen" .
+          cd ../..
+          m="$RUNNER_TEMP/matrixgen"
+          "$m" -check -replace README.md
+          "$m" -lang fr -check -replace README.fr.md
+          "$m" -format adoc -check -replace docs/modules/en/pages/support-matrix.adoc
+          "$m" -format adoc -lang fr -check -replace docs/modules/fr/pages/support-matrix.adoc
+
+  workflow-lint:
+    if: github.event.action != 'edited'
+    # COD-800 to COD-805, SEC-031: actionlint and zizmor, as in the code specification.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      # go run checks the module against the Go checksum database.
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        with:
+          version: '1.32.0'
+          config: zizmor.yml
+          min-severity: low
+          advanced-security: 'false'
+
+  docs:
+    if: github.event.action != 'edited'
+    # CAP-803, CAP-806: the configuration reference is current, Antora builds both languages,
+    # every page has its twin, and the prose rules hold.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TOOLS: ${{ github.workspace }}/.fpsot-tools
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: fpsot-org/GitHub-Actions
+          ref: v0
+          path: .fpsot-tools
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Configuration reference
+        run: |
+          ./mvnw -T 8 -Pdocs -pl docs -am package -Dno-format -DskipTests -DskipITs
+          git diff --exit-code -- docs/modules/ROOT/partials/config
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: .fpsot-tools/tools/go.mod
+          cache: false
+      - name: langparity
+        run: |
+          (cd "$TOOLS/tools" && go build -o "$RUNNER_TEMP/bin/" ./cmd/langparity)
+          "$RUNNER_TEMP/bin/langparity" -strict docs/modules app/src/test/resources/features
+      - name: ProseLint
+        run: |
+          java "$TOOLS/tools/prose-lint/ProseLint.java" --lang en --us-spelling \
+            docs/modules/en/pages/*.adoc docs/modules/en/nav.adoc
+          java "$TOOLS/tools/prose-lint/ProseLint.java" --lang fr \
+            docs/modules/fr/pages/*.adoc docs/modules/fr/nav.adoc
+      - name: Antora
+        run: |
+          corepack enable
+          corepack pnpm@9.15.4 dlx antora@3.1.10 docs/antora-playbook.yml
