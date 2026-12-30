@@ -74,7 +74,7 @@ jobs:
       # fail needs a declared list and an ignore list in each module, planned for v0.2.
       - name: Declared dependencies (report)
         if: matrix.java == '25'
-        run: ./mvnw -T 8 dependency:analyze-only -DfailOnWarning=false
+        run: ./mvnw -T 8 test-compile dependency:analyze-only -Dno-format -DfailOnWarning=false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         if: matrix.java == '25'
         with:
