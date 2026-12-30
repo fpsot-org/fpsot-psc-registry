@@ -123,7 +123,7 @@
     <version.nullaway>0.14.4</version.nullaway>
 
     <!-- Formatting (COD-102): the Quarkus formatter settings. -->
-    <version.quarkus.ide-config>${quarkus.version}</version.quarkus.ide-config>
+    <version.quarkus.ide-config>4.0.2.1</version.quarkus.ide-config>
     <format.skip>false</format.skip>
 
     <!-- Tests: extra JVM options for forks, such as -XX:TieredStopAtLevel=1. -->
