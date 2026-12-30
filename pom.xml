@@ -110,7 +110,7 @@
     <version.source.plugin>3.5.0</version.source.plugin>
     <version.spotbugs.plugin>4.10.5.0</version.spotbugs.plugin>
     <version.surefire.plugin>3.7.0</version.surefire.plugin>
-    <version.wrapper.plugin>3.3.4</version.wrapper.plugin>
+    <version.wrapper.plugin>3.4.0</version.wrapper.plugin>
 
     <!-- Analysis libraries (COD-104, style edition 2026). -->
     <version.archunit>1.5.1</version.archunit>
