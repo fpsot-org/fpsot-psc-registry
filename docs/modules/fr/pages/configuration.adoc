@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Apache-2.0
+= Configuration
+:description: Les clés de configuration de la capacité registre et les clés Quarkus que l’assemblage règle pour elle.
+
+== Les clés de la capacité
+
+Chaque clé de la capacité commence par `fpsot.registry.`, selon CAP-407.
+Une seule correspondance d’exécution, `RegistryConfig`, les déclare toutes.
+Une clé inconnue sous le préfixe fait donc échouer le démarrage avec `SRCFG00050`.
+
+Seule la construction lit la clé `fpsot.registry.mode`.
+La correspondance la déclare aussi, pour que le contrôle des clés inconnues l’accepte.
+Une valeur réglée à l’exécution n’a aucun effet.
+
+Le `quarkus-config-doc-maven-plugin` produit la référence ci-dessous à partir de la Javadoc de `RegistryConfig`.
+Le profil Maven `docs` l’exécute : `./mvnw -B -T 8 -Pdocs -pl docs -am package -DskipTests`.
+La page française montre la même référence en anglais, car la Javadoc est en anglais.
+
+include::ROOT:partial$config/fpsot-psc-registry-runtime.adoc[leveloffset=+1]
+
+== Les clés que l’assemblage règle
+
+L’application possède les clés Quarkus des extensions sur lesquelles la capacité s’appuie, selon CAP-401.
+La source de données, l’unité de persistance et la configuration Flyway se nomment toutes `registry`.
+
+[cols="3,2",options="header"]
+|===
+|Clé |Valeur
+
+|`quarkus.datasource.registry.db-kind` |`postgresql`
+|`quarkus.datasource.registry.jdbc.url` |L’URL de la base de données
+|`quarkus.hibernate-orm.registry.datasource` |`registry`
+|`quarkus.hibernate-orm.registry.packages` |`org.fpsot.psc.registry.runtime.entity`
+|`quarkus.hibernate-orm.registry.database.default-schema` |`registry`
+|`quarkus.hibernate-orm.registry.schema-management.strategy` |`validate`
+|`quarkus.flyway.registry.locations` |`db/migration/registry`
+|`quarkus.flyway.registry.schemas` |`registry`
+|`%dev,test.quarkus.flyway.registry.migrate-at-start` |`true`
+|`%prod.quarkus.flyway.registry.clean-disabled` |`true`
+|`quarkus.smallrye-openapi.registry.scan-profiles` |`registry`
+|`quarkus.rest-client.registry.url` |L’URL du service de registre, en mode distant seulement
+|`quarkus.rest-client.registry.connect-timeout` |`15000`
+|`quarkus.rest-client.registry.read-timeout` |`30000`
+|===
+
+La clé des paquets reste obligatoire en mode distant dans cette version.
+Sans elle, les entités du module d’exécution rejoignent l’unité de persistance par défaut.
+En mode distant, le module de déploiement règle à `false` les trois clés `active` de `registry`.
+
+Avec l’interface de gestion active, SmallRye OpenAPI déplace les documents vers le port de gestion.
+L’assemblage de référence règle `quarkus.smallrye-openapi.management.enabled=false`.
+La redirection de `/registry/v1/openapi` atteint alors le document sur le port principal.

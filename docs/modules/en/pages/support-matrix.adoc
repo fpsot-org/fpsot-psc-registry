@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+= Support matrix
+:description: The JVM and native support of each module of the registry capability, with its Quarkus stream.
+
+`tools/matrixgen` generates the table below from the properties of each module POM, under CAP-603 and CAP-904.
+A module declares `fpsot.native.since` or `fpsot.native=jvm-only` in its own POM.
+`matrixgen -format adoc -replace` rewrites the table, and `-check` fails when it is stale.
+
+// matrixgen:begin
+[cols="1,3,1,1,1,1",options="header"]
+|===
+|Kind |Artifact |Published |Status |Native since |Quarkus stream
+
+|model |`fpsot-psc-registry-model` |Yes |experimental |0.1.0 |3.40
+
+|rules |`fpsot-psc-registry-rules` |Yes |experimental |0.1.0 |3.40
+
+|api |`fpsot-psc-registry-api` |Yes |experimental |0.1.0 |3.40
+
+|runtime |`fpsot-psc-registry-runtime` |Yes |experimental |0.1.0 |3.40
+
+|deployment |`fpsot-psc-registry-deployment` |Yes |experimental |0.1.0 |3.40
+
+|client |`fpsot-psc-registry-client` |Yes |experimental |0.1.0 |3.40
+
+|bom |`fpsot-psc-registry-bom` |Yes |experimental |JVM only |3.40
+
+|app |`fpsot-psc-registry-app` |No |- |0.1.0 |3.40
+
+|runtime |`fpsot-psc-notice-runtime` |No |- |0.1.0 |3.40
+
+|deployment |`fpsot-psc-notice-deployment` |No |- |0.1.0 |3.40
+
+|docs |`fpsot-psc-registry-docs` |No |- |JVM only |3.40
+|===
+// matrixgen:end
+
+== Platforms
+
+[cols="1,3",options="header"]
+|===
+|Item |Support in 0.1.x
+
+|Quarkus |3.40, from the platform BOM 3.40.2.1, until 2027-09-30
+|Java |Release 21, built and tested on JDK 25
+|Database |PostgreSQL 18 in the tests
+|JVM architectures |Any that runs Java 21
+|Native architectures |x86-64, built with `-march=compatibility`
+|Native builder |Mandrel 25.0.5.1 in the image `quay.io/quarkus/ubi9-quarkus-mandrel-builder-image`, pinned by digest
+|JVM container base |`registry.access.redhat.com/ubi10/openjdk-21-runtime:1.24`, pinned by digest
+|Native container base |`registry.access.redhat.com/ubi9/ubi-minimal:9.9`, pinned by digest, user 1001
+|===
+
+== What the release suite ran
+
+The embedded build ran 22 integration tests on the native executable: 19 passed and the 3 remote-only tests skipped.
+The native build in remote mode ran 22 tests: 8 passed and the 14 embedded-only tests skipped.
+The xref:proof-of-concept.adoc[proof-of-concept report] gives the details and the build record.

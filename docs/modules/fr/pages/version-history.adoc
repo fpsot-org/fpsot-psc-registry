@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+= Historique des versions
+:description: Les versions de la capacité registre, avec leur flux Quarkus et leur fin de prise en charge.
+
+Le fichier `CHANGELOG.md` du dépôt énumère chaque changement sous la forme de Keep a Changelog 1.1.0.
+Un changement incompatible y porte la marque *BREAKING*, selon CAP-801.
+
+[cols="1,1,1,1,3",options="header"]
+|===
+|Version |Date |Flux Quarkus |Corrections de sécurité jusqu’au |Changement
+
+|0.1.0
+|2026-12-30
+|3.40
+|2027-09-30
+|Première version, et preuve de concept de la spécification sur les capacités.
+|===
+
+La prise en charge d’une version finit au plus tard à la fin de son flux Quarkus, selon CAP-703.
+Quarkus 3.40 finit le 2027-09-30.
+Le fichier `SECURITY.md` contient la même table.

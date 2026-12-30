@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+= Alignement sur GovStack
+:description: Le bloc de construction GovStack avec lequel la capacité registre s’aligne, et dans quel mode de déploiement.
+
+La capacité registre s’aligne sur le bloc de construction GovStack Digital Registries, version 3.0-alpha, selon CAP-004.
+Elle s’aligne dans un seul mode de déploiement.
+Ce mode est un assemblage `deployable` en mode intégré, qui sert le contrat REST dans son propre conteneur.
+Elle ne revendique aucune conformité à GovStack.
+
+Un déploiement intégré ne revendique jamais la conformité à GovStack.
+GovStack demande qu’un bloc ne partage avec un autre ni base de données, ni fichiers, ni mémoire.
+Une capacité intégrée partage par conception le processus et la base de données de l’application.
+
+La version 0.1 ne livre aucun adaptateur GovStack.
+REG-107 permet à un registre d’en offrir un.
+Cet adaptateur relie chaque exigence GovStack revendiquée à une règle de la spécification sur les registres.
+La page d’alignement de la spécification sur les registres relie les principales exigences :
+
+[cols="2,2,3",options="header"]
+|===
+|GovStack |Spécification sur les registres |Note
+
+|Création de schéma |Module de domaine, selon REG-100 |Un module de domaine est une donnée publiée, pas un schéma créé à l’exécution.
+|Mise à jour et suppression d’un enregistrement |Une nouvelle déclaration, selon REG-020 et REG-022 |Un adaptateur transforme chaque mise à jour en déclaration.
+|DRS-8, journalisation de chaque lecture de données personnelles |REG-076 |Un événement d’audit.
+|DRS-37, la personne concernée voit qui a lu ses données |REG-077 |Un DEVRAIT dans la spécification sur les registres.
+|Enregistrement logique gardé à la suppression |REG-044 et REG-093 |La déclaration de destruction est la suppression définitive légale.
+|===
+
+L’ordre des sections de ces pages suit le gabarit de spécification de GovStack, selon CAP-807.

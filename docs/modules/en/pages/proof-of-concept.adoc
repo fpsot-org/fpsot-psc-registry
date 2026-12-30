@@ -1,0 +1,668 @@
+// SPDX-License-Identifier: Apache-2.0
+= Proof of concept: what the build and the startup report
+:description: The messages that Quarkus 3.40.2.1 gives when the registry capability is composed, overridden or misconfigured.
+
+This page records what the tests of the deployment module and of the reference assembly observed.
+Each message below comes from a test run on Quarkus 3.40.2.1.
+A message that names a test class or a temporary file shows a placeholder instead.
+
+The tests use `QuarkusExtensionTest` from `io.quarkus:quarkus-junit-internal`.
+Each test class builds one application from the runtime module and a few test beans.
+Most tests need no database.
+One test starts PostgreSQL 18 through Dev Services.
+
+== Demonstration 1 (negative): duplicate capability name
+
+The runtime module declares the capability name `org.fpsot.psc.registry` in its extension descriptor.
+`DuplicateCapabilityTest` adds a second provider of the same name.
+The build fails before ArC creates any bean.
+
+[source,text]
+----
+java.lang.IllegalStateException: Please make sure there is only one provider of the following capabilities:
+capability org.fpsot.psc.registry is provided by:
+  - org.example:duplicate-registry
+  - org.fpsot.psc.registry:fpsot-psc-registry-runtime:0.1.0-SNAPSHOT
+----
+
+The second provider is a build step that the test adds to the build chain.
+A test jar that holds only an extension descriptor is not enough.
+The test bootstrap does not read such a jar as an extension.
+The composition test of the reference assembly repeats this proof with two real extensions.
+
+== Demonstration 2: override routes and the tie
+
+Each default of the capability is a `@DefaultBean` with `@Priority(1000)`.
+The provider types carry the qualifier `@Identifier("registry")`, so an override carries it too.
+
+[cols="2,3,2",options="header"]
+|===
+|Test |What it builds |What wins
+
+|`OverrideByDefaultBeanTest`
+|A plain bean of the same type and qualifier
+|The plain bean
+
+|`OverrideByAlternativeTest`
+|A plain bean and an `@Alternative @Priority(2000)` class
+|The alternative
+
+|`OverrideByAlternativeProducerTest`
+|An `@Alternative @Priority(2000)` producer method
+|The produced bean
+
+|`OverrideBySelectedAlternativesTest`
+|An alternative of priority 2000 and one with no priority, named in `quarkus.arc.selected-alternatives`
+|The named alternative
+
+|`ChainOrderTest`
+|Three beans of one chain type, with priorities 100, 10 and none
+|All three, in the order 100, 10, 0
+
+|`ChainWithAlternativeTest`
+|The same three beans and one `@Alternative @Priority(5)` bean
+|The alternative alone
+|===
+
+The selected alternative wins because the setting gives it the priority `Integer.MAX_VALUE`.
+In a chain, one alternative removes every plain member.
+A chain type and a single-provider type must therefore stay different types.
+
+=== The tie
+
+`TieFailsBuildTest` builds two `@Alternative @Priority(2000)` beans of one type.
+The build fails at the first injection point of that type.
+
+[source,text]
+----
+jakarta.enterprise.inject.spi.DeploymentException: jakarta.enterprise.inject.AmbiguousResolutionException: Ambiguous dependencies for type org.fpsot.psc.registry.api.DecisionService and qualifiers [@Identifier("registry")]
+	- injection target: parameter 'decisions' of org.fpsot.psc.registry.runtime.LocalFilingService constructor
+	- declared on CLASS bean [types=[java.lang.Object, org.fpsot.psc.registry.runtime.LocalFilingService], qualifiers=[@Any, @Default], target=org.fpsot.psc.registry.runtime.LocalFilingService]
+	- available beans:
+		- CLASS bean [types=[..., <SecondPatch>], qualifiers=[@Any, @Identifier("registry")], target=<SecondPatch>]
+		- CLASS bean [types=[..., <FirstPatch>], qualifiers=[@Any, @Identifier("registry")], target=<FirstPatch>]
+		- PRODUCER METHOD bean [types=[java.lang.Object, org.fpsot.psc.registry.api.DecisionService], qualifiers=[@Any, @Identifier("registry")], target=org.fpsot.psc.registry.api.DecisionService decisionService(org.fpsot.psc.registry.runtime.StubDecisionService local), declaringBean=org.fpsot.psc.registry.runtime.RegistryProducers]
+----
+
+The list of available beans still shows the default producer.
+The resolution drops it only after it finds the candidates.
+
+=== The missing provider
+
+`MissingProviderFailsBuildTest` builds with `fpsot.registry.mode=remote` and no client module.
+No bean then provides the port `FilingService`.
+Without the check of the deployment module, ArC reports one generic error per REST resource.
+
+[source,text]
+----
+jakarta.enterprise.inject.spi.DeploymentException: Found 4 deployment problems:
+[1] Unsatisfied dependency for type org.fpsot.psc.registry.api.FilingService and qualifiers [@Default]
+	- injection target: parameter 'filings' of org.fpsot.psc.registry.runtime.rest.RegistersResource constructor
+----
+
+The deployment module checks the port after bean discovery, before ArC validates the injection points.
+The build then fails with one message that names the fix.
+
+[source,text]
+----
+jakarta.enterprise.inject.UnsatisfiedResolutionException: fpsot-psc-registry: no FilingService provider; set fpsot.registry.mode to embedded or remote, or add fpsot-psc-registry-client
+----
+
+A `ValidationErrorBuildItem` cannot carry this message.
+ArC fails on the injection points before it reads such items.
+
+== Demonstration 3: one port embedded and remote
+
+The proof runs two processes.
+The embedded build of the reference assembly runs as a container image.
+Jib builds that image into the local Podman store during the embedded build.
+
+[source,shell]
+----
+./mvnw -B -T 8 -pl app -am verify -Ppodman -Dquarkus.container-image.build=true
+./mvnw -B -T 8 -pl app -am verify -Dfpsot.app.mode=remote
+----
+
+The second build sets `fpsot.registry.mode=remote` for the Quarkus build of the assembly only.
+A system property of the same name would also reach the extension tests of the deployment module.
+The image of the test build carries the tag suffix `-test` and the label `org.fpsot.psc.registry.build=test`.
+
+The remote build fails when the image is absent from the local store.
+It also fails when the image id differs from `app/target/jib-image.id` of the embedded build.
+The proof therefore never skips in silence.
+`-Dfpsot.app.allow-missing-image=true` lets the tests of remote mode skip instead.
+
+CAP-505 lets a `@TestProfile` switch the mode of a test.
+That works for `@QuarkusTest`, which builds the application for each profile.
+`@QuarkusIntegrationTest` runs one artifact that the build made before the tests.
+A test profile then adds run-time keys only, and the mode is a build-time key.
+The assembly therefore needs one build per mode, and CAP-505 should say so.
+
+`RegistryServerResource` starts the image and its own PostgreSQL 18 with Testcontainers.
+It files the six filings of the fixture in that registry.
+
+`RegistryServerResource` then gives the remote build the key `quarkus.rest-client.registry.url`.
+The `notice` capability of the remote build counts the filings completed from May to August 2026.
+It calls `FilingService`, and the client module sends the calls to the container.
+`RemoteModeIT` observed a count of 5, the same count as the chain of the container.
+The remote build answers 404 on every path of the registry, under CAP-507.
+
+A remote build without `quarkus.rest-client.registry.url` fails at startup with a `ConfigurationException`.
+The message is `fpsot.registry.mode is remote but quarkus.rest-client.registry.url is not set`.
+`RemoteModeNoUrlTest` of the deployment module checks it, so such a build never passes its readiness check.
+
+`RemoteServerDownIT` points the client at a closed port.
+The count fails, and the client turns the failure into `RegistryUnavailableException`.
+The `notice` capability answers 503 with the problem type `unavailable` of API-032, and no class name.
+
+[source,json]
+----
+{"type":"https://fpsot.org/problems/unavailable","status":503,"title":"The server cannot answer for now","detail":"The registry cannot answer for now. Try again later."}
+----
+
+The client sends the `Authorization` header of the incoming request to the registry.
+The registry in the container therefore takes the same actor as an embedded registry would.
+
+The Cucumber scenarios `@CAP-501` and `@CAP-507` run in both builds.
+The embedded build runs the scenario of the local adapter.
+The remote build runs the scenarios of the client and of the missing routes.
+
+== Build properties and the mode
+
+`IfBuildPropertyTest` builds with no `fpsot.registry.mode`.
+The embedded adapter `LocalFilingService` is present, because it declares `enableIfMissing = true`.
+`IfBuildPropertyRemoteTest` builds with `fpsot.registry.mode=remote` and a test bean that stands for the client.
+Remote mode holds no server side, under CAP-507.
+The embedded adapter, the REST resources, the idempotency filter, the readiness check and the meters are not built.
+Every path under `/registry/v1` answers 404.
+
+Remote mode needs no registry database either.
+The deployment module then defaults three run-time keys to `false`.
+They are `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` and `quarkus.flyway.registry.active`.
+The test configuration sets none of them, and has no JDBC URL.
+Without these defaults, the startup failed with this message.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: Unable to find datasource 'registry' for persistence unit 'registry': Bean is not active: SYNTHETIC bean [class=io.agroal.api.AgroalDataSource, id=<id>]
+----
+
+The assembly still declares the persistence unit `registry` with its package.
+Without that declaration, the entities of the runtime module join the default persistence unit.
+The startup then fails on the default datasource.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: Unable to find datasource '<default>' for persistence unit '<default>': Bean is not active: SYNTHETIC bean [class=io.agroal.api.AgroalDataSource, id=<id>]
+----
+
+`UnknownModeFailsBuildTest` builds with a typo in the mode.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.mode must be embedded or remote, not embeded
+----
+
+== Configuration validation
+
+`ConfigValidationTest` sets `fpsot.registry.unknown=1`.
+The startup fails.
+
+[source,text]
+----
+io.smallrye.config.ConfigValidationException: Configuration validation failed:
+	SRCFG00050: fpsot.registry.unknown in PropertiesConfigSource[source=<application.properties>]:3 does not map to any root
+----
+
+A first version had a build-time root on the same prefix `fpsot.registry`.
+With that root, the same test started without any error.
+Quarkus then ignores every unknown key under the shared prefix, at run time too.
+The capability therefore keeps one mapping on its prefix, the run-time one.
+That mapping also declares `mode`, which only the build reads.
+
+== The fixed clock
+
+A test build may set `fpsot.registry.clock=fixed`.
+`IfBuildPropertyTest` uses it on its database.
+`FixedClockProdGuardTest` builds a production jar with the same setting, and the build fails.
+
+[source,text]
+----
+io.quarkus.builder.BuildException: Build failure: Build failed due to errors
+	[error]: Build step io.quarkus.arc.deployment.ArcProcessor#generateResources threw an exception: jakarta.enterprise.inject.spi.DeploymentException: io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.clock=fixed is allowed in test and dev builds only
+----
+
+The build check sees the values that the build sees.
+A second check runs at startup, for a value given at run time only.
+`FixedClockRunTimeGuardTest` starts a production jar with the clock set by a system property.
+The startup fails, and the process exits with a nonzero code.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.clock=fixed is allowed in the test and dev profiles only
+----
+
+== Starting without a database
+
+The capability starts when the datasource `registry` is inactive.
+Its readiness check then reports down, with `datasource` set to `inactive`.
+`ReadinessCheckTest` proves it.
+
+Quarkus fails the startup when a bean receives an inactive datasource or persistence unit directly.
+The first run showed this message.
+
+[source,text]
+----
+io.quarkus.arc.InactiveBeanException: Bean is not active: SYNTHETIC bean [class=io.agroal.api.AgroalDataSource, id=<id>]
+Reason: Datasource 'registry' was deactivated automatically because its URL is not set. [...]
+----
+
+The beans of the runtime module now look the persistence unit and the datasource up on use.
+
+== Demonstration 1: two capabilities in one assembly
+
+The reference assembly holds the registry capability and the synthetic capability `notice`.
+`notice` owns the schema `notice`, the prefix `fpsot.notice` and the path `/notice/v1/periods`.
+It counts the filings of a period through the port `FilingService` of the API module.
+
+`CompositionIT` runs the assembly jar against one PostgreSQL 18.
+`GET /registry/v1/openapi` answers 303, and `GET /notice/v1/periods` answers 200.
+Flyway wrote seven migrations in `registry.flyway_schema_history` and one in `notice.flyway_schema_history`.
+The readiness of the management interface lists the checks `fpsot-psc-registry` and `fpsot-psc-notice`.
+
+`DescriptorsTest` reads the two extension descriptors on the class path.
+They provide `org.fpsot.psc.registry` and `org.fpsot.psc.notice`.
+Their configuration prefixes are `fpsot.registry.` and `fpsot.notice.`.
+`NoticeAloneTest` starts `notice` with no registry module and a test port.
+It counts one filing of June 2026, so `notice` needs the API module only.
+
+== Demonstration 4: two schemas on one database
+
+`PostgresResource` starts one PostgreSQL 18 container with the database `city`.
+It gives the two datasources the same JDBC URL, and Dev Services stay off.
+`TwoSchemasIT` finds the schemas `registry` and `notice` in that one database.
+It counts the foreign keys whose two tables lie in different schemas.
+The count is 0, while the schema `registry` has foreign keys of its own.
+
+== Demonstration 5: two OpenAPI documents
+
+`OpenApiDocumentsIT` reads the three documents of the assembly.
+`/q/openapi-registry` holds only paths under `/registry/v1/`.
+`/q/openapi-notice` holds only `/notice/v1/periods`.
+`/q/openapi` holds both sets of paths.
+No document shows the test fixtures of the assembly.
+
+The management interface of the assembly is on.
+SmallRye OpenAPI then serves the documents on the management port by default.
+The redirect of `/registry/v1/openapi` points to the main port, where the document then answered 404.
+The assembly therefore sets `quarkus.smallrye-openapi.management.enabled=false`.
+
+The registry document declares no `servers` entry.
+Each path carries the base path `/registry` instead.
+API-019 asks for the base path in the server URL, so this gap stays open.
+
+== Demonstration 6: the BOM after the Quarkus BOM
+
+The POM of the assembly imports `quarkus-bom` first, then `fpsot-psc-registry-bom`.
+It declares the capability modules without versions, and the BOM supplies them.
+The Enforcer rules `requireUpperBoundDeps` and `dependencyConvergence` pass on the assembly.
+The tool `tools/bomcheck` checks the flattened BOM itself.
+
+== Demonstration 7: native build
+
+The Maven profile `native` of the assembly builds the executable in a container, with Podman.
+The builder is `quay.io/quarkus/ubi9-quarkus-mandrel-builder-image`, pinned by digest under COD-209.
+Its digest is `sha256:cbceaaeb4d048a7ae67137a111a0e5573fdd8d2b3f2c035df2a92ad487e038f4`, the tag `jdk-25` on 2026-12-27.
+It runs Mandrel 25.0.5.1-Final on JDK 25.0.5.1.
+The POM and `application.properties` are the source of truth for the pinned digests on this page.
+
+The profile sets `quarkus.native.march=compatibility` under CAP-605.
+It caps the build at `--parallelism=8` and `quarkus.native.native-image-xmx=6g`, under COD-209.
+It adds `-J-XX:TieredStopAtLevel=1`.
+Quarkus itself asks `native-image` for the build output JSON, `<app>-runner-build-output-stats.json`.
+The full argument line is in the build record below.
+
+=== The integration tests against the executable
+
+The command runs the whole suite of the embedded build against the executable, under COD-210:
+
+[source,shell]
+----
+./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=false
+----
+
+The profile `it` builds the `test` profile of Quarkus, so the fixtures exist.
+Failsafe sets `quarkus.test.integration-test-artifact-type=native`.
+Each test class starts the executable against one PostgreSQL 18 container.
+
+[cols="2,1,3"]
+|===
+|Test |Result |Note
+
+|`AuthenticationIT` |8 passed |Identity, roles, views and problem bodies.
+|`CompositionIT` |3 passed |
+|`ConformanceExportIT` |1 passed |The checker of the specification passes on the export.
+|`CorrectionTargetIT` |1 passed |
+|`CucumberIT` |2 passed |13 scenarios per language.
+|`HealthAndMetricsIT` |2 passed |
+|`IdempotencyIT` |4 passed |
+|`OpenApiDocumentsIT` |3 passed |
+|`OutboxOrderIT` |1 passed |
+|`OutboxRelayIT` |1 passed |
+|`RefusedDecisionIT` |1 passed |
+|`TwoSchemasIT` |2 passed |
+|`VersionTablesIT` |1 passed |
+|`RemoteModeIT` |2 skipped |Remote build only.
+|`RemoteServerDownIT` |1 skipped |Remote build only.
+|===
+
+The executable started in 0.13 to 0.25 seconds in each test.
+The run lasted 3 minutes 37 seconds, and `native-image` took 64 seconds of it.
+The peak resident memory of `native-image` was 5.14 GB.
+The executable is 104,541,240 bytes.
+
+The remote build ran natively too, with `-Dfpsot.app.mode=remote` added to the command.
+Its executable holds the client module, and the server of the tests is the JVM test image.
+`RemoteModeIT`, `RemoteModeNoUrlIT`, `CompositionIT` and the remote Cucumber scenarios passed: 8 tests, none failed.
+The file `remote-run.txt` of the build record holds the counts and timings.
+These remote native figures come from the previous head of the branch, before the identity changes.
+The native remote run was not repeated, and the JVM remote run passed on the current head.
+
+The first native build failed in the analysis phase.
+Three classes held a static `SecureRandom`, and Quarkus initializes application classes at build time.
+`native-image` refuses a generator seeded by the build in the image heap.
+One holder class, `SecureRandoms`, now keeps the generator.
+The deployment module initializes it at run time with a `RuntimeInitializedClassBuildItem`.
+`RunTimeInitializationTest` checks that build item, and an ArchUnit rule keeps static generators in the holder.
+
+The deployment module registers the resources that the runtime reads, under CAP-604.
+These are the profiles, the pack, the parties file, the event schemas and the problem messages.
+`NativeResourceRegistrationTest` checks each of them.
+Quarkus Flyway registers the migrations on its own.
+
+=== The build record
+
+CAP-606 asks for a build record of a native release.
+The record of this build is under `attachments/native/0.1.0/`:
+
+* xref:attachment$native/0.1.0/native-image.args[`native-image.args`]: the arguments that Quarkus passed to `native-image`, one per line.
+* xref:attachment$native/0.1.0/native-build-output.json[`native-build-output.json`]: the build output of `native-image`, from the file that Quarkus requests.
+* xref:attachment$native/0.1.0/remote-run.txt[`remote-run.txt`]: the native run of the remote build, with its test counts and timings.
+
+The JSON copy leaves out two fields that describe the build host: its total memory and its core count.
+The builder digest is above.
+
+Mandrel 25.0.5.1 offers no option for an embedded bill of materials, so the record holds none.
+The `quarkus-cyclonedx` extension writes a bill of materials of the executable instead.
+The executable is not reproducible, as CAP-606 expects.
+This local proof carries no provenance attestation under CAP-701.
+The assembly is a test target, so no workflow publishes or attests its images.
+
+=== The container image
+
+A `prod` build makes the native container image with Jib:
+
+[source,shell]
+----
+./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=true -DskipITs
+----
+
+With `-DskipITs` the profile `it` is off, so the build is `prod`.
+The base is `registry.access.redhat.com/ubi9/ubi-minimal:9.9`, pinned by its digest under CAP-607.
+Its digest is `sha256:66d1fdeeb28ccb47a769750494fddba2b23ddbca7dc3958f67ede3ff1d501b3d`, read on 2026-12-28.
+That base image sets no user, so the native profile sets `quarkus.jib.user=1001`.
+The tag is `0.1.0-SNAPSHOT`, without the `-test` suffix and without the label of a test build.
+
+`podman inspect` shows the user `1001`, the working directory `/work` and the entry point `./application`.
+It shows the four labels `org.opencontainers.image.source`, `.revision`, `.version` and `.licenses`.
+The label `org.opencontainers.image.created` comes from the base image and gives its date, not the build date.
+
+The image ran on a Podman network beside a PostgreSQL 18 container.
+The migrations ran through `QUARKUS_FLYWAY_REGISTRY_MIGRATE_AT_START=true` and the same key for `notice`.
+
+[cols="3,1"]
+|===
+|Check |Answer
+
+|`GET /q/health/ready` on port 9000 |200, `UP`
+|`GET /q/health/live` on port 9000 |200, `UP`
+|`GET /registry/v1/registers/pleasure-craft-licenses/chain` |200, `[]`
+|`GET /registry/test/clock` and `/registry/test/salts` |404
+|`id` inside the container |`uid=1001`
+|===
+
+The fixture routes answered 404 even with `FPSOT_APP_FIXTURES=true`, so the `prod` build holds none.
+The executable started in 0.35 seconds with the migrations and 0.09 seconds without.
+The container used about 58 MB of memory when idle.
+`podman stop` ended the process in about one second, and the log reports a clean stop.
+
+== Demonstration 8: the checker of the specification
+
+`ConformanceExportIT` files the six filings of the fixture through the API.
+The fixed clock of the test build gives each step the instants of the fixture.
+The assembly reads the log once after sequence 2, so the register publishes a checkpoint of size 2.
+The test then issues a search, a certified agency extract and a public view.
+
+The test writes what the API serves in the layout of `examples/pleasure-craft`.
+The salts come from a fixture of the test build, since the API never shows a salt.
+The events come from the files of the outbox relay, once the relay has published every row of the outbox.
+`scripts/run-conformance.sh` takes the checker at the commit of the tag v0.2.0 and checks each file by SHA-256.
+It runs `check-examples.py` on the export, then the mutation cases of `test-examples.sh`.
+
+[source,text]
+----
+ok: the files of the specification match commit becbbddc84d9862863d4c7833b23acdd86f4dbbd
+== check-examples.py on the export
+PASS: filings 4, tombstones 2, chain entries 6, snapshots 7, extracts 2, profiles 3, packs 1, holder declarations 1, feature pairs 1
+ok: the export passes the checker
+== test-examples.sh: each broken copy of the export must fail for its reason
+note: linkml-validate is not installed, so only the structural check runs
+ok: case filing-edited-in-place fails
+[... 57 more cases ...]
+ok: case feature-unknown-filing-type fails
+PASS: every case
+----
+
+The 59 mutation cases each failed for their own reason.
+
+The relay published twelve events, two for each filing.
+The export holds seven of them and leaves five out of the input of the checker.
+The four events of filings 1 and 3 name filings whose content destruction 4 removed.
+The checker wants every event to name a filing that the register holds.
+
+The fifth is the state change of destruction 4.
+Its rows have the change `destroyed`, which the event schema allows and REG-102 requires.
+The checker compares the rows with the opened and ended rows of the filing.
+With that event, the check failed.
+The test still checks each of the five events against its schema and its exact rows.
+
+[source,text]
+----
+FAIL: examples/pleasure-craft/events/04-state-changed.json: data.rows must list the rows that the filing opened and ended (REG-102)
+----
+
+The first run of the test also found that the destruction event listed each row twice.
+Filings 1 and 3 both opened the same three rows.
+The runtime now lists each destroyed row once.
+
+The first run also showed a gap of the registry.
+The API refused a public view without subjects, so it could not show the public view of the fixture.
+The public view of a closed register now names no subject, no field and no last filing.
+It lists the omitted fields with their reasons, under REG-012.
+
+== The fixtures of the reference assembly
+
+The test build holds two fixtures under `/registry/test/`: one sets the clock, one reads the salts.
+They carry `@IfBuildProfile("test")`, so a `prod` build leaves `/registry/test/*` out.
+`ArchitectureTest.theFixturesNeedTheTestProfile` checks that each fixture resource carries that annotation with the value `test`.
+The Maven profile `it`, active unless `skipITs` is `true`, builds the `test` profile of Quarkus.
+At run time each fixture answers 404 unless `fpsot.app.fixtures=true` is set.
+The test resources set it, and a test image started by hand keeps the fixtures closed.
+
+The business records of the relay follow OBS-070 to OBS-073 in the JSON Lines form of OBS-080.
+Each has the event name `org.fpsot.observability.activity.transitioned` and the lifecycle `complete`.
+Its activity key is `record-filing` or `change-register-state`, and its object is the filing.
+
+== Verdicts on the capability specification
+
+The table below takes each finding of the capability specification that the proof had to settle.
+"Before" is the verdict of the research that preceded the proof, from sources alone.
+"After" is what the build and the tests of this repository observed.
+Each row ends with the change that the patch of the capability specification should make.
+
+[cols="1,1,3,3",options="header"]
+|===
+|Rule |Before |After |Proposed change
+
+|CAP-105
+|Confirmed on the failure, contradicted on the mechanism
+|Confirmed. A duplicate capability name failed the build with the message of demonstration 1. A test jar with only a descriptor is not an extension for the test bootstrap.
+|Name `<capabilities><provides>` of the `extension-descriptor` goal, not the feature, and cite the capabilities guide.
+
+|CAP-200 to CAP-202, CAP-408
+|Confirmed
+|Confirmed. Both routes, the producer route and the selected alternative won as stated. A tie failed the build.
+|Add that `quarkus.arc.selected-alternatives` gives the priority `Integer.MAX_VALUE`, and the 4.0 note on `@DefaultBean`.
+
+|CAP-203
+|Partly contradicted
+|Contradicted further. ArC fails on the injection points before it reads a `ValidationErrorBuildItem`. The check must run after bean discovery and throw `UnsatisfiedResolutionException`.
+|Drop `ValidationErrorBuildItem` from the rule. Keep `ConfigurationException` for a run-time check, and name SRCFG00050 for an unknown key.
+
+|CAP-205
+|Confirmed on order, contradicted with CAP-201
+|Confirmed. The chain ran in the order 100, 10, 0. One alternative removed every plain member.
+|A chain member must be a plain bean, and a chain type and a single-provider type stay different types.
+
+|CAP-206, CAP-501
+|Confirmed with a caveat
+|Confirmed. The embedded adapter needs `enableIfMissing = true`.
+|Add the caveat on `enableIfMissing`.
+
+|CAP-208
+|Confirmed for 3.40
+|Confirmed. Every extension test uses `QuarkusExtensionTest` from `quarkus-junit-internal`.
+|State the versions where the class exists.
+
+|CAP-400, CAP-401
+|Confirmed
+|Confirmed in embedded mode. In remote mode the package key stays mandatory, and the extension sets the three `active` keys to `false`.
+|Say which assembly keys stay in remote mode and that the extension deactivates the datasource, the unit and Flyway.
+
+|CAP-402
+|Rule kept, rationale contradicted
+|Confirmed. No foreign key crosses the schemas `registry` and `notice`.
+|Change the rationale only.
+
+|CAP-403
+|Contradicted on wording
+|Not run as a negative test. The assembly keeps `quarkus.rest.fail-on-duplicate=true`.
+|As proposed before the proof.
+
+|CAP-404
+|Confirmed
+|Confirmed. Demonstration 5 found one document per capability, `/q/openapi-registry` and `/q/openapi-notice`. With the management interface on, SmallRye OpenAPI moved the documents to the management port.
+|Add that an assembly with a management interface sets `quarkus.smallrye-openapi.management.enabled=false`.
+
+|CAP-405
+|Confirmed
+|Confirmed. The container run answered readiness and liveness on port 9000. The health tests passed in the JVM and native runs.
+|None.
+
+|CAP-407
+|Confirmed on validation, contradicted on collision
+|Contradicted further. A build-time root on the prefix disabled the check of unknown keys for the whole prefix.
+|Require exactly one run-time mapping on the prefix. A build-time key is declared in it and read by the build through `ConfigProvider`.
+
+|CAP-409
+|Open
+|Open. The events use the types of the registry specification, `org.fpsot.registry.<resource>.<event>`.
+|Settle the type form with NAM-050 and REG-102.
+
+|CAP-410
+|Confirmed, wording to change
+|Partly shown. The registry writes its own outbox table, `registry.outbox_event`, and `-app` runs one relay. The capability `notice` has no outbox. The Debezium outbox extension binds the default persistence unit only, so the registry does not use it.
+|One outbox table per capability, in its own schema, and one relay per application.
+
+|CAP-500
+|Confirmed on semantics, open on cost
+|Changed. The transaction tests show that `FilingService` runs each call with `REQUIRES_NEW` and that the seven provider types join that transaction. The pool cost was not measured.
+|Apply `REQUIRES_NEW` to the port only and let provider types join the caller transaction. Keep the cost open.
+
+|CAP-502
+|Confirmed, wrong citation
+|Confirmed. The client sets the timeouts 15000 ms and 30000 ms.
+|Fix the citation of SEC-040.
+
+|CAP-503
+|Confirmed by the specification of the REST client
+|Not run. The client carries `@Timeout`, `@CircuitBreaker` and `@Retry`, the last on idempotent calls only. A test checks that the annotations are present, and no test exercised their effect.
+|Cite the MicroProfile Rest Client 4.0 specification.
+
+|New, beside CAP-500 to CAP-503
+|Not in the research
+|The first review found the actor and its roles read from the request body. The fix reads them from the Quarkus `SecurityIdentity`, and every route needs an identity. In remote mode the client sends the `Authorization` header of the incoming request.
+|Add a rule: a capability takes the actor from the security identity, never from the request body, and a remote adapter forwards the credentials.
+
+|CAP-505
+|Wording to change
+|Confirmed. `@QuarkusIntegrationTest` runs one artifact, so the assembly needs one build per mode.
+|Say that the reference assembly needs one build per mode, and say how to wire remote mode.
+
+|CAP-506
+|Open
+|Stated in the README and on the requirements page.
+|None.
+
+|CAP-507
+|Open
+|Partly shown. The remote build answers 404 on every registry path. It keeps the runtime module, inactive.
+|Allow a reference assembly that proves both modes to keep the runtime module inactive, or require a second assembly.
+
+|CAP-508
+|Open
+|Open. The proof did not exercise the outbox of a remote caller.
+|Inherits the change of CAP-410.
+
+|CAP-602, CAP-603
+|Open until the native run
+|Confirmed. Each code module declares `fpsot.native.since=0.1.0`, and the native runs of both modes passed.
+|None.
+
+|CAP-604
+|Not in the research table
+|Confirmed. The deployment module registers the resources, and a static `SecureRandom` had to move to a class initialized at run time.
+|Add the run-time initialization of a class that holds a seeded generator.
+
+|CAP-606
+|Not in the research table
+|Contradicted. Mandrel 25.0.5.1 offers no option for an embedded SBOM.
+|Drop the embedded SBOM from the build record, or tie it to a GraalVM edition that has it.
+
+|CAP-607
+|Partly confirmed
+|Changed. `ubi-minimal` sets no user, so the native image sets `quarkus.jib.user=1001`. The label `created` comes from the base image.
+|Say that the build sets the non-root user when the base image has none, and set `created` at build time.
+
+|CAP-701
+|Open
+|Open. This local proof carries no provenance, SBOM or VEX.
+|The release workflow decides it.
+
+|CAP-704
+|Open
+|Open, with counsel.
+|None until counsel answers.
+
+|CAP-902
+|Contradicted on one gate
+|Confirmed. `DescriptorsTest` asserts distinct prefixes statically.
+|As proposed before the proof.
+|===
+
+The proof also found issues for sibling specifications:
+
+* API-019 asks for the base path in the `servers` entry, and the document has none.
+* The checker of REG-102 refuses the `state.changed` event of a destruction that the rule requires.
+* REG-024 states no allowed transitions of payment and review statuses.
+* OBS-071 has no scheme for the activity key of a business record.

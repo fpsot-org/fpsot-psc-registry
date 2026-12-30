@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+= Matrice de soutien
+:description: La prise en charge JVM et native de chaque module de la capacité registre, avec son flux Quarkus.
+
+`tools/matrixgen` produit la table ci-dessous à partir des propriétés du POM de chaque module, selon CAP-603 et CAP-904.
+Un module déclare `fpsot.native.since` ou `fpsot.native=jvm-only` dans son propre POM.
+`matrixgen -format adoc -lang fr -replace` réécrit la table, et `-check` échoue si elle est périmée.
+
+// matrixgen:begin
+[cols="1,3,1,1,1,1",options="header"]
+|===
+|Genre |Artefact |Publié |État |Natif depuis |Flux Quarkus
+
+|model |`fpsot-psc-registry-model` |Oui |experimental |0.1.0 |3.40
+
+|rules |`fpsot-psc-registry-rules` |Oui |experimental |0.1.0 |3.40
+
+|api |`fpsot-psc-registry-api` |Oui |experimental |0.1.0 |3.40
+
+|runtime |`fpsot-psc-registry-runtime` |Oui |experimental |0.1.0 |3.40
+
+|deployment |`fpsot-psc-registry-deployment` |Oui |experimental |0.1.0 |3.40
+
+|client |`fpsot-psc-registry-client` |Oui |experimental |0.1.0 |3.40
+
+|bom |`fpsot-psc-registry-bom` |Oui |experimental |JVM seulement |3.40
+
+|app |`fpsot-psc-registry-app` |Non |- |0.1.0 |3.40
+
+|runtime |`fpsot-psc-notice-runtime` |Non |- |0.1.0 |3.40
+
+|deployment |`fpsot-psc-notice-deployment` |Non |- |0.1.0 |3.40
+
+|docs |`fpsot-psc-registry-docs` |Non |- |JVM seulement |3.40
+|===
+// matrixgen:end
+
+== Plateformes
+
+[cols="1,3",options="header"]
+|===
+|Élément |Prise en charge en 0.1.x
+
+|Quarkus |3.40, de la nomenclature de plateforme 3.40.2.1, jusqu’au 2027-09-30
+|Java |Version 21, construite et mise à l’essai sur le JDK 25
+|Base de données |PostgreSQL 18 dans les essais
+|Architectures JVM |Toute architecture qui exécute Java 21
+|Architectures natives |x86-64, construit avec `-march=compatibility`
+|Outil de construction natif |Mandrel 25.0.5.1 dans l’image `quay.io/quarkus/ubi9-quarkus-mandrel-builder-image`, fixée par empreinte
+|Base du conteneur JVM |`registry.access.redhat.com/ubi10/openjdk-21-runtime:1.24`, fixée par empreinte
+|Base du conteneur natif |`registry.access.redhat.com/ubi9/ubi-minimal:9.9`, fixée par empreinte, utilisateur 1001
+|===
+
+== Ce que la suite a exécuté
+
+La construction intégrée a exécuté 22 essais sur l’exécutable natif.
+Dix-neuf ont réussi, et les 3 essais du mode distant ont été ignorés.
+La construction native en mode distant a exécuté 22 essais.
+Huit ont réussi, et les 14 essais du mode intégré ont été ignorés.
+Le xref:proof-of-concept.adoc[rapport de preuve de concept] donne les détails et le compte rendu de construction.

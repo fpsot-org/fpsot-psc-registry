@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# After the merge of a release pull request, checks main again and states the next step. The
+# Quarkiverse release-prepare workflow tags from CI; here a person tags instead, since VCS-106
+# asks for a tag whose signature GitHub verifies, and a tag made in CI carries no such signature.
+# The signed annotated tag vX.Y.Z starts release-perform.yml, native.yml and container.yml.
+name: release-prepare
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/project.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: xmllint
+        run: command -v xmllint || { sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils; }
+      - name: Versions on main
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -o pipefail
+          bash scripts/check-release-version.sh | tee release-version.txt
+          version="$(tail -n 1 release-version.txt)"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+            echo "::error::The tag v$version exists already."
+            exit 1
+          fi
+          {
+            echo "### Release $version is ready to tag"
+            echo
+            echo "Tag commit \`$SHA\` with a signed annotated tag, then push it:"
+            echo
+            echo '```'
+            echo "git tag -s v$version -m v$version $SHA"
+            echo "git push origin v$version"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+= Other resources
+:description: The specifications, guides and files that the registry capability builds on.
+
+== FPSOT specifications
+
+* link:https://fpsot.org/registry/[FPSOT registry specification], version 0.2.0: the behavior, the checker and the fixtures.
+* link:https://fpsot.org/capability/[FPSOT capability specification], version 0.1: the modules, the override routes, the modes and the release rules.
+* link:https://fpsot.org/code/[FPSOT code specification]: the Java and Quarkus conventions.
+
+== Quarkus guides
+
+* link:https://quarkus.io/version/3.40/guides/writing-extensions[Writing your own extension]
+* link:https://quarkus.io/guides/capabilities[Extension capabilities]
+* link:https://quarkus.io/version/3.40/guides/cdi-reference[Contexts and dependency injection]
+* link:https://quarkus.io/version/3.40/guides/rest-client[REST client]
+* link:https://quarkus.io/version/3.40/guides/building-native-image[Building a native executable]
+
+== Standards
+
+* link:https://registries.govstack.global/[GovStack Digital Registries], version 3.0-alpha.
+* link:https://www.rfc-editor.org/rfc/rfc6962[RFC 6962, Certificate Transparency], for the tree of the log.
+* link:https://www.rfc-editor.org/rfc/rfc9457[RFC 9457, Problem Details for HTTP APIs].
+* link:https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md[CloudEvents], version 1.0.2.
+* link:https://keepachangelog.com/en/1.1.0/[Keep a Changelog], version 1.1.0.
+
+== Files of the repository
+
+* `README.md` and `README.fr.md`: coordinates, the module matrix and both getting-started paths.
+* `CHANGELOG.md`: the changes of each release.
+* `SECURITY.md`: how to report a vulnerability and the supported versions.
+* `publiccode.yml`: the catalog metadata.
+* `scripts/run-conformance.sh`: the conformance run.
+* `scripts/check-matrix.py` and `tools/matrixgen`: the module matrix and its check.
+* `tools/bomcheck`: the check of the BOM.

@@ -8,4 +8,48 @@ Third-party files
 -----------------
 
 The files listed in this section keep their own license and header.
-None yet.
+
+model/model/registry.yaml (version 0.2.0) and model/model/pleasure-craft.yaml
+(version 0.1.0) are unchanged copies of model/registry.yaml and
+model/pleasure-craft.yaml of the FPSOT registry specification,
+https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0.
+License: Community-Spec-1.0.
+
+model/model/imports/party.yaml (version 0.1.2) is an unchanged copy of
+model/party.yaml of the FPSOT data models specification,
+https://github.com/fpsot-org/fpsot-spec-data-models, tag v0.1.2.
+License: Community-Spec-1.0.
+
+model/model/imports/data-types.yaml and model/model/imports/imports/data-types.yaml
+(version 0.2.0) are unchanged copies of model/data-types.yaml of the FPSOT data
+types specification, https://github.com/fpsot-org/fpsot-spec-data-types,
+tag v0.2.0. License: Community-Spec-1.0.
+
+The files under model/src/test/resources/fixtures/pleasure-craft/ are unchanged
+copies of examples/pleasure-craft/ of the FPSOT registry specification,
+https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0.
+License: Community-Spec-1.0, the license of that specification.
+
+The files under rules/src/main/resources/fpsot/registry/packs/ and
+rules/src/test/resources/spec/packs/ are unchanged copies of packs/ of the FPSOT
+registry specification, https://github.com/fpsot-org/fpsot-spec-registry, tag
+v0.2.0. The files under rules/src/main/resources/fpsot/registry/profiles/ and
+rules/src/test/resources/spec/profiles/ are unchanged copies of profiles/ of the
+same specification and tag. License: Community-Spec-1.0, the license of that
+specification.
+
+The files under api/src/main/resources/org/fpsot/psc/registry/events/ are
+unchanged copies of registry/events/ of the FPSOT registry specification,
+https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0.
+License: Community-Spec-1.0, the license of that specification.
+
+runtime/src/main/resources/fpsot/registry/parties.json is an unchanged copy of
+examples/pleasure-craft/parties.json of the FPSOT registry specification,
+https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0. It holds synthetic
+parties only. License: Community-Spec-1.0, the license of that specification.
+
+app/src/test/resources/features/en/pleasure-craft-license.feature and
+app/src/test/resources/features/fr/pleasure-craft-license.feature are unchanged
+copies of examples/features/ of the FPSOT registry specification,
+https://github.com/fpsot-org/fpsot-spec-registry, tag v0.2.0.
+License: Community-Spec-1.0, the license of that specification.

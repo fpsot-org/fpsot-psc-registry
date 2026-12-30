@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+= Override routes
+:description: How an adopter replaces a default of the registry capability, and what the build does on a tie or a missing provider.
+
+An adopter replaces a default by one of two routes, under CAP-201.
+Both routes need a bean of the same type with the qualifier `@Identifier("registry")`.
+
+== Route 1: back-off
+
+The default is a `@DefaultBean`, so any plain bean of the same type and qualifier replaces it.
+
+[source,java]
+----
+@ApplicationScoped
+@Identifier("registry")
+class CityDecisionService implements DecisionService {
+    @Override
+    public DecisionResult decide(DecisionRequest request) {
+        // the rules of the body
+    }
+}
+----
+
+== Route 2: take-over
+
+An `@Alternative` with a `@Priority` takes over from every other candidate.
+A producer method may carry the same annotations.
+
+[source,java]
+----
+@Alternative
+@Priority(2000)
+@ApplicationScoped
+@Identifier("registry")
+class ProvincialDecisionService implements DecisionService {
+    // ...
+}
+----
+
+The key `quarkus.arc.selected-alternatives` also selects an alternative by name.
+The selected alternative then gets the priority `Integer.MAX_VALUE` and wins over every other one.
+
+== The tie
+
+Two alternatives of one type with the same priority fail the build.
+The message is an `AmbiguousResolutionException` that names both classes.
+The build never picks one of two jars at random.
+
+== The missing provider
+
+In remote mode without the client module, no bean provides `FilingService`.
+The deployment module then fails the build with one message that names the fix:
+
+[source,text]
+----
+fpsot-psc-registry: no FilingService provider; set fpsot.registry.mode to embedded or remote, or add fpsot-psc-registry-client
+----
+
+== Chains
+
+A chain is a type whose beans all run, in the order of their `@Priority`, highest first.
+A member of a chain must be a plain bean.
+One `@Alternative` in a chain removes every plain member.
+A chain therefore never shares its Java type with a single-provider port.
+The capability has no chain type in v0.1.
+
+The tests `OverrideByDefaultBeanTest`, `OverrideByAlternativeTest`, `OverrideByAlternativeProducerTest`, `OverrideBySelectedAlternativesTest`, `TieFailsBuildTest`, `MissingProviderFailsBuildTest`, `ChainOrderTest` and `ChainWithAlternativeTest` prove each statement of this page.
+The xref:proof-of-concept.adoc[proof-of-concept report] quotes what they printed.

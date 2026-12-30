@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# CAP-607, COD-752: the container images of the reference assembly, built with Jib on the
+# Universal Base Images that application.properties pins by digest. The assembly is a test
+# target, never a product (CAP-308), so this workflow pushes, signs and publishes nothing.
+# A pull request builds the JVM image into Podman. A release tag vX.Y.Z builds the JVM image
+# and the native image as a proof. Each image is checked and started beside PostgreSQL.
+name: container
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - '**/pom.xml'
+      - '.github/workflows/container.yml'
+  push:
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  MAVEN_ARGS: -B -ntp -Dstyle.color=never
+  # postgres:18, read 2026-12-28, as in the db-matrix job of build.yml.
+  POSTGRES_IMAGE: postgres@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+jobs:
+  build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No dependency cache: the release job builds on tags (zizmor cache-poisoning).
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: JVM image into Podman
+        env:
+          FPSOT_REVISION: ${{ github.sha }}
+        run: ./mvnw -T 8 -pl app -am package -Dno-format -DskipTests -DskipITs -Ppodman -Dquarkus.container-image.build=true
+      - name: Labels, user and start (CAP-607)
+        run: |
+          image="$(podman images --format '{{.Repository}}:{{.Tag}}' | grep fpsot-psc-registry-app | head -n 1)"
+          test -n "$image" || { echo "no image fpsot-psc-registry-app in Podman"; exit 1; }
+          bash scripts/check-container-image.sh "$image" "$POSTGRES_IMAGE"
+
+  release:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: jvm
+            args: -T 8
+            suffix: ''
+          # -T 1: the native profile caps native-image at --parallelism=8 and a 6 GB heap.
+          - kind: native
+            args: -T 1 -Dnative
+            suffix: -native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Signed annotated tag (VCS-106)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          git fetch --no-tags origin "refs/tags/$TAG:refs/tags/$TAG" --force
+          bash scripts/check-release-tag.sh "$TAG"
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      # The native builder runs in Podman, through its service socket as in native.yml.
+      - name: Podman socket
+        if: matrix.kind == 'native'
+        run: |
+          sock="$RUNNER_TEMP/podman.sock"
+          nohup podman system service --time=0 "unix://$sock" >"$RUNNER_TEMP/podman-service.log" 2>&1 &
+          for _ in $(seq 1 30); do [ -S "$sock" ] && break; sleep 1; done
+          test -S "$sock"
+          echo "DOCKER_HOST=unix://$sock" >> "$GITHUB_ENV"
+      - name: Build the ${{ matrix.kind }} image into Podman
+        env:
+          ARGS: ${{ matrix.args }}
+          SUFFIX: ${{ matrix.suffix }}
+          TAG: ${{ github.ref_name }}
+          FPSOT_REVISION: ${{ github.sha }}
+        # A prod build (-DskipITs): Jib loads the image into Podman and pushes nothing.
+        run: |
+          # shellcheck disable=SC2086
+          ./mvnw $ARGS -pl app -am package -Dno-format -DskipTests -DskipITs -Ppodman \
+            -Dquarkus.container-image.build=true -Dquarkus.container-image.push=false \
+            -Dquarkus.container-image.tag="${TAG#v}$SUFFIX"
+          echo "IMAGE_TAG=${TAG#v}$SUFFIX" >> "$GITHUB_ENV"
+      - name: Labels, user and start (CAP-607)
+        run: |
+          image="$(podman images --format '{{.Repository}}:{{.Tag}}' | grep "fpsot-psc-registry-app:$IMAGE_TAG\$" | head -n 1)"
+          test -n "$image" || { echo "no image fpsot-psc-registry-app:$IMAGE_TAG in Podman"; exit 1; }
+          bash scripts/check-container-image.sh "$image" "$POSTGRES_IMAGE"

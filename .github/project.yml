@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Release metadata in the shape of the Quarkiverse project.yml. A pull request that changes
+# current-version prepares that release: pre-release.yml checks it, release-prepare.yml checks
+# main after the merge, and a signed annotated tag vX.Y.Z starts release-perform.yml.
+name: FPSOT PSC registry
+release:
+  current-version: "0.1.0"
+  next-version: "0.2.0-SNAPSHOT"

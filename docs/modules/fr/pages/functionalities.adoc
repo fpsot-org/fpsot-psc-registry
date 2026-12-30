@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: Apache-2.0
+= Fonctionnalités
+:description: Ce que fait la capacité registre, et les chemins REST qui servent chaque fonction.
+
+== Déclarations
+
+Un client soumet une déclaration, et le registre la stocke dans son premier état de traitement.
+À l’achèvement, le registre interroge le service de décision sur l’admissibilité, les frais et les exemptions.
+Un achèvement complète la déclaration, ou la rejette avec un motif.
+
+L’acteur et ses rôles viennent de l’identité de sécurité de la requête, jamais de son corps.
+Une route sans identité reçoit 401, ou 403 quand l’assemblage n’a aucun mécanisme d’authentification.
+Le registre refuse avec 403 un achèvement que le moteur d’autorisation ne permet pas.
+Un retrait met fin à une déclaration que le registre n’a pas achevée.
+L’acteur qui a soumis la déclaration peut la retirer, et tout autre acteur a besoin du moteur.
+Aucune opération ne modifie le contenu d’une déclaration ni ne la supprime, selon REG-104.
+
+Chaque écriture prend un en-tête `Idempotency-Key`, et une écriture sans en-tête reçoit 400.
+La même clé avec la même requête renvoie la première réponse.
+La même clé avec une autre requête reçoit 422, et une requête encore en cours reçoit 409.
+
+== État et historique
+
+Le registre dérive ses lignes des déclarations par rejeu, selon REG-040.
+Chaque ligne a un temps de validité et un moment d’enregistrement.
+Les lectures rejouent toujours les déclarations.
+Les tables de versions gardent la projection de REG-043, et chaque achèvement n’écrit que ce qu’il change.
+
+Un lecteur demande l’état à toute paire de ces instants.
+Une déclaration de destruction retire du contenu et laisse une trace de destruction.
+Le rejeu montre alors ce contenu comme détruit à tout moment d’enregistrement.
+
+== Cachet, chaîne et journal
+
+Chaque déclaration achevée reçoit un numéro de séquence, un cachet, une entrée de chaîne et une feuille du journal.
+Le cachet est un SHA-256 du JSON canonique salé de la déclaration.
+Le journal est un arbre RFC 6962 par tranche, et une tranche se nomme `<domain>/<register>-<year>`.
+Une déclaration rejetée ou retirée reçoit le même cachet, la même entrée et la même feuille, mais aucune ligne.
+
+== Lectures, recherches et extraits
+
+Une vue publique, une recherche et un extrait certifié suivent chacun les règles de visibilité du profil.
+Une vue au-dessus de la vue publique exige l’accord du moteur d’autorisation, sinon l’extrait reçoit 403.
+Le moteur par défaut accorde ces vues à un registraire et aux acteurs de sa liste d’autorisation, selon REG-012.
+Une recherche et un extrait sont des écritures, car le registre les enregistre.
+La lecture de l’instantané et des dépôts répond à tout appelant authentifié, quelle que soit la visibilité du registre.
+C’est une limite connue de la v0.1 : le filtre couvre seulement les vues d’extrait.
+
+== Événements
+
+Chaque déclaration qui atteint un état final émet `org.fpsot.registry.filing.recorded` : achevée, rejetée ou retirée.
+Seule une déclaration achevée change des lignes, et elle émet aussi `org.fpsot.registry.state.changed`.
+La capacité écrit chaque événement dans sa boîte d’envoi, dans la transaction de la déclaration.
+L’application relaie la boîte d’envoi, et l’assemblage de référence en montre un relais.
+
+== Chemins REST
+
+[cols="2,3",options="header"]
+|===
+|Chemin |Usage
+
+|`POST /registry/v1/filings` |Soumettre une déclaration.
+|`+GET /registry/v1/filings/{filingId}+` |Lire une déclaration.
+|`+POST /registry/v1/filings/{filingId}/completions+` |Achever une déclaration.
+|`+POST /registry/v1/filings/{filingId}/withdrawals+` |Retirer une déclaration.
+|`+GET /registry/v1/registers/{registerCode}/snapshot+` |Lire l’état à un temps de validité et à un moment d’enregistrement.
+|`+GET /registry/v1/registers/{registerCode}/chain+` |Lire la chaîne.
+|`+GET /registry/v1/registers/{registerCode}/tombstones+` |Lire les traces de destruction.
+|`+GET /registry/v1/registers/{registerCode}/log/{year}+` |Lire une tranche du journal et son point de contrôle.
+|`+POST /registry/v1/registers/{registerCode}/searches+` |Chercher dans un registre.
+|`+POST /registry/v1/registers/{registerCode}/extracts+` |Délivrer un extrait.
+|`GET /registry/v1/openapi` |Rediriger vers le document OpenAPI de la capacité.
+|===
+
+Les erreurs suivent les détails de problème de la RFC 9457.
+Un problème peut porter les membres `reason`, `firstFilingId` et `rejectionReason`.

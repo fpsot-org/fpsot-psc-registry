@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+= Autres ressources
+:description: Les spécifications, les guides et les fichiers sur lesquels la capacité registre s’appuie.
+
+== Spécifications de FPSOT
+
+* link:https://fpsot.org/registry/[Spécification FPSOT sur les registres], version 0.2.0 : le comportement, le vérificateur et les jeux d’essai.
+* link:https://fpsot.org/capability/[Spécification FPSOT sur les capacités], version 0.1 : les modules, les voies de remplacement, les modes et les règles de publication.
+* link:https://fpsot.org/code/[Spécification FPSOT sur le code] : les conventions Java et Quarkus.
+
+== Guides de Quarkus, en anglais
+
+* link:https://quarkus.io/version/3.40/guides/writing-extensions[Writing your own extension]
+* link:https://quarkus.io/guides/capabilities[Extension capabilities]
+* link:https://quarkus.io/version/3.40/guides/cdi-reference[Contexts and dependency injection]
+* link:https://quarkus.io/version/3.40/guides/rest-client[REST client]
+* link:https://quarkus.io/version/3.40/guides/building-native-image[Building a native executable]
+
+== Normes
+
+* link:https://registries.govstack.global/[GovStack Digital Registries], version 3.0-alpha.
+* link:https://www.rfc-editor.org/rfc/rfc6962[RFC 6962, Certificate Transparency], pour l’arbre du journal.
+* link:https://www.rfc-editor.org/rfc/rfc9457[RFC 9457, Problem Details for HTTP APIs].
+* link:https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md[CloudEvents], version 1.0.2.
+* link:https://keepachangelog.com/fr/1.1.0/[Keep a Changelog], version 1.1.0.
+
+== Fichiers du dépôt
+
+* `README.md` et `README.fr.md` : les coordonnées, la matrice des modules et les deux démarrages.
+* `CHANGELOG.md` : les changements de chaque version.
+* `SECURITY.md` : comment signaler une vulnérabilité, et les versions prises en charge.
+* `publiccode.yml` : les métadonnées de catalogue.
+* `scripts/run-conformance.sh` : l’exécution de conformité.
+* `scripts/check-matrix.py` et `tools/matrixgen` : la matrice des modules et sa vérification.
+* `tools/bomcheck` : la vérification de la nomenclature.

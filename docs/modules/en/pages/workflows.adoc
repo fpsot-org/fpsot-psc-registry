@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: Apache-2.0
+= Workflows and getting started
+:description: How to add the registry capability to a Quarkus application in embedded mode or in remote mode, and how a filing moves through it.
+
+== Import the BOM
+
+Import `quarkus-bom` first, then the BOM of the capability, under CAP-302.
+
+[source,xml]
+----
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>io.quarkus.platform</groupId>
+      <artifactId>quarkus-bom</artifactId>
+      <version>3.40.2.1</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-bom</artifactId>
+      <version>0.1.0</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+----
+
+== Embedded mode
+
+Add `fpsot-psc-registry-runtime` without a version.
+Quarkus adds the deployment module on its own.
+The application then sets the datasource, the persistence unit and the migrations of the capability, under CAP-401.
+
+[source,properties]
+----
+quarkus.datasource.registry.db-kind=postgresql
+quarkus.datasource.registry.jdbc.url=${REGISTRY_DB_URL}
+quarkus.datasource.registry.username=${REGISTRY_DB_USER}
+quarkus.datasource.registry.password=${REGISTRY_DB_PASSWORD}
+quarkus.hibernate-orm.registry.datasource=registry
+quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
+quarkus.hibernate-orm.registry.database.default-schema=registry
+quarkus.hibernate-orm.registry.schema-management.strategy=validate
+quarkus.flyway.registry.locations=db/migration/registry
+quarkus.flyway.registry.schemas=registry
+%dev,test.quarkus.flyway.registry.migrate-at-start=true
+%prod.quarkus.flyway.registry.clean-disabled=true
+fpsot.registry.register-codes=pleasure-craft-licenses
+----
+
+The `prod` profile does not migrate at start.
+On the first start of a production build, set `QUARKUS_FLYWAY_REGISTRY_MIGRATE_AT_START=true` in the environment.
+The reference assembly also needs `QUARKUS_FLYWAY_NOTICE_MIGRATE_AT_START=true` for its test capability `notice`.
+
+The readiness check `fpsot-psc-registry` reports down while the datasource `registry` is inactive.
+The application keeps its management interface on port 9000, under CAP-405.
+
+== Remote mode
+
+This recipe is the layout that this release proves.
+Keep `fpsot-psc-registry-runtime`, which stays inactive, and add `fpsot-psc-registry-client`.
+Build with `fpsot.registry.mode=remote`, and set the URL of the registry service at run time.
+
+[source,properties]
+----
+fpsot.registry.mode=remote
+quarkus.rest-client.registry.url=https://registry.example.org
+quarkus.datasource.registry.db-kind=postgresql
+quarkus.hibernate-orm.registry.datasource=registry
+quarkus.hibernate-orm.registry.packages=org.fpsot.psc.registry.runtime.entity
+----
+
+The client module provides `FilingService`, so the code of the application stays the same.
+The client sets a timeout and a circuit breaker on each call, and retries idempotent calls only.
+A remote build without `quarkus.rest-client.registry.url` fails at startup, so it never passes its readiness check.
+Each call sends the `Authorization` header of the incoming request, and the registry takes the actor from it.
+A call outside an incoming request throws `RegistryUnavailableException`, and so does a registry that does not answer.
+
+In remote mode the deployment module sets `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` and `quarkus.flyway.registry.active` to `false`.
+The keys `quarkus.hibernate-orm.registry.packages` and the datasource `registry` stay mandatory in this release.
+Every path under `/registry/v1` answers 404 in remote mode.
+
+An assembly with the client module alone, without the runtime module, is the layout that CAP-507 intends.
+This release does not prove that layout.
+
+== The life of a filing
+
+. The client sends `POST /registry/v1/filings` with an `Idempotency-Key`.
+The register checks the parties of the filing with the `PartyDirectory`.
+
+. The register stores the filing in its first processing status.
+
+. The client asks the register to complete the filing.
+The register checks the actor with the `AuthorizationEngine` and asks the `DecisionService`.
+It then completes or rejects the filing.
+
+. In the same transaction, the register gives the filing its sequence number.
+It asks `SealAndLog` for the seal and the log leaf.
+It writes the chain entry, the rows of the replay and the events in the outbox.
+
+. The relay of the application publishes the events of the outbox.
+
+`FilingService` runs each call in its own transaction, under CAP-500.
+The seven provider types join that transaction.

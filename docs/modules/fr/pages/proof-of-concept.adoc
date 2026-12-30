@@ -1,0 +1,670 @@
+// SPDX-License-Identifier: Apache-2.0
+= Preuve de concept : ce que disent la construction et le démarrage
+:description: Les messages que Quarkus 3.40.2.1 donne quand la capacité registre est composée, remplacée ou mal configurée.
+
+Cette page consigne ce qu’ont observé les essais du module de déploiement et de l’assemblage de référence.
+Chaque message ci-dessous vient d’une exécution d’essai sur Quarkus 3.40.2.1.
+Les messages restent en anglais, tels que Quarkus les a affichés.
+Un message qui nomme une classe d’essai ou un fichier temporaire montre plutôt un espace réservé.
+
+Les essais emploient `QuarkusExtensionTest` de `io.quarkus:quarkus-junit-internal`.
+Chaque classe d’essai construit une application à partir du module d’exécution et de quelques beans d’essai.
+La plupart des essais n’ont besoin d’aucune base de données.
+Un essai démarre PostgreSQL 18 par les Dev Services.
+
+== Démonstration 1, cas négatif : nom de capacité en double
+
+Le module d’exécution déclare le nom de capacité `org.fpsot.psc.registry` dans son descripteur d’extension.
+`DuplicateCapabilityTest` ajoute un second fournisseur du même nom.
+La construction échoue avant qu’ArC ne crée le moindre bean.
+
+[source,text]
+----
+java.lang.IllegalStateException: Please make sure there is only one provider of the following capabilities:
+capability org.fpsot.psc.registry is provided by:
+  - org.example:duplicate-registry
+  - org.fpsot.psc.registry:fpsot-psc-registry-runtime:0.1.0-SNAPSHOT
+----
+
+Le second fournisseur est une étape de construction que l’essai ajoute à la chaîne de construction.
+Un jar d’essai qui ne contient qu’un descripteur d’extension ne suffit pas.
+L’amorçage des essais ne lit pas un tel jar comme une extension.
+L’essai de composition de l’assemblage de référence répète cette preuve avec deux vraies extensions.
+
+== Démonstration 2 : voies de remplacement et égalité
+
+Chaque valeur par défaut de la capacité est un `@DefaultBean` avec `@Priority(1000)`.
+Les types fournisseurs portent le qualificateur `@Identifier("registry")`, donc un remplaçant le porte aussi.
+
+[cols="2,3,2",options="header"]
+|===
+|Essai |Ce qu’il construit |Ce qui l’emporte
+
+|`OverrideByDefaultBeanTest`
+|Un bean ordinaire du même type et du même qualificateur
+|Le bean ordinaire
+
+|`OverrideByAlternativeTest`
+|Un bean ordinaire et une classe `@Alternative @Priority(2000)`
+|L’alternative
+
+|`OverrideByAlternativeProducerTest`
+|Une méthode productrice `@Alternative @Priority(2000)`
+|Le bean produit
+
+|`OverrideBySelectedAlternativesTest`
+|Une alternative de priorité 2000 et une sans priorité, nommée dans `quarkus.arc.selected-alternatives`
+|L’alternative nommée
+
+|`ChainOrderTest`
+|Trois beans d’un type de chaîne, de priorités 100, 10 et sans priorité
+|Les trois, dans l’ordre 100, 10, 0
+
+|`ChainWithAlternativeTest`
+|Les trois mêmes beans et un bean `@Alternative @Priority(5)`
+|L’alternative seule
+|===
+
+L’alternative sélectionnée l’emporte, car le réglage lui donne la priorité `Integer.MAX_VALUE`.
+Dans une chaîne, une seule alternative retire chaque membre ordinaire.
+Un type de chaîne et un type à fournisseur unique doivent donc rester des types différents.
+
+=== L’égalité
+
+`TieFailsBuildTest` construit deux beans `@Alternative @Priority(2000)` d’un même type.
+La construction échoue au premier point d’injection de ce type.
+
+[source,text]
+----
+jakarta.enterprise.inject.spi.DeploymentException: jakarta.enterprise.inject.AmbiguousResolutionException: Ambiguous dependencies for type org.fpsot.psc.registry.api.DecisionService and qualifiers [@Identifier("registry")]
+	- injection target: parameter 'decisions' of org.fpsot.psc.registry.runtime.LocalFilingService constructor
+	- declared on CLASS bean [types=[java.lang.Object, org.fpsot.psc.registry.runtime.LocalFilingService], qualifiers=[@Any, @Default], target=org.fpsot.psc.registry.runtime.LocalFilingService]
+	- available beans:
+		- CLASS bean [types=[..., <SecondPatch>], qualifiers=[@Any, @Identifier("registry")], target=<SecondPatch>]
+		- CLASS bean [types=[..., <FirstPatch>], qualifiers=[@Any, @Identifier("registry")], target=<FirstPatch>]
+		- PRODUCER METHOD bean [types=[java.lang.Object, org.fpsot.psc.registry.api.DecisionService], qualifiers=[@Any, @Identifier("registry")], target=org.fpsot.psc.registry.api.DecisionService decisionService(org.fpsot.psc.registry.runtime.StubDecisionService local), declaringBean=org.fpsot.psc.registry.runtime.RegistryProducers]
+----
+
+La liste des beans disponibles montre encore le producteur par défaut.
+La résolution ne l’écarte qu’après avoir trouvé les candidats.
+
+=== Le fournisseur absent
+
+`MissingProviderFailsBuildTest` construit avec `fpsot.registry.mode=remote` et sans module client.
+Aucun bean ne fournit alors le port `FilingService`.
+Sans le contrôle du module de déploiement, ArC signale une erreur générique par ressource REST.
+
+[source,text]
+----
+jakarta.enterprise.inject.spi.DeploymentException: Found 4 deployment problems:
+[1] Unsatisfied dependency for type org.fpsot.psc.registry.api.FilingService and qualifiers [@Default]
+	- injection target: parameter 'filings' of org.fpsot.psc.registry.runtime.rest.RegistersResource constructor
+----
+
+Le module de déploiement vérifie le port après la découverte des beans, avant qu’ArC ne valide les points d’injection.
+La construction échoue alors avec un seul message qui nomme la correction.
+
+[source,text]
+----
+jakarta.enterprise.inject.UnsatisfiedResolutionException: fpsot-psc-registry: no FilingService provider; set fpsot.registry.mode to embedded or remote, or add fpsot-psc-registry-client
+----
+
+Un `ValidationErrorBuildItem` ne peut pas porter ce message.
+ArC échoue sur les points d’injection avant de lire de tels éléments.
+
+== Démonstration 3 : un port en mode intégré et en mode distant
+
+La preuve exécute deux processus.
+La construction intégrée de l’assemblage de référence tourne comme image de conteneur.
+Jib construit cette image dans le magasin local de Podman pendant la construction intégrée.
+
+[source,shell]
+----
+./mvnw -B -T 8 -pl app -am verify -Ppodman -Dquarkus.container-image.build=true
+./mvnw -B -T 8 -pl app -am verify -Dfpsot.app.mode=remote
+----
+
+La seconde construction règle `fpsot.registry.mode=remote` pour la seule construction Quarkus de l’assemblage.
+Une propriété système du même nom atteindrait aussi les essais d’extension du module de déploiement.
+L’image de la construction d’essai porte le suffixe d’étiquette `-test` et le libellé `org.fpsot.psc.registry.build=test`.
+
+La construction distante échoue si l’image est absente du magasin local.
+Elle échoue aussi si l’identifiant de l’image diffère de `app/target/jib-image.id` de la construction intégrée.
+La preuve ne s’ignore donc jamais en silence.
+`-Dfpsot.app.allow-missing-image=true` permet plutôt aux essais du mode distant de s’ignorer.
+
+CAP-505 permet à un `@TestProfile` de changer le mode d’un essai.
+Cela fonctionne pour `@QuarkusTest`, qui construit l’application pour chaque profil.
+`@QuarkusIntegrationTest` exécute un seul artefact que la construction a produit avant les essais.
+Un profil d’essai n’ajoute alors que des clés d’exécution, et le mode est une clé de construction.
+L’assemblage demande donc une construction par mode, et CAP-505 devrait le dire.
+
+`RegistryServerResource` démarre l’image et son propre PostgreSQL 18 avec Testcontainers.
+Elle dépose les six déclarations du jeu d’essai dans ce registre.
+
+`RegistryServerResource` donne ensuite à la construction distante la clé `quarkus.rest-client.registry.url`.
+La capacité `notice` de la construction distante compte les déclarations achevées de mai à août 2026.
+Elle appelle `FilingService`, et le module client envoie les appels au conteneur.
+`RemoteModeIT` a observé un compte de 5, le même compte que la chaîne du conteneur.
+La construction distante répond 404 sur chaque chemin du registre, selon CAP-507.
+
+Une construction distante sans `quarkus.rest-client.registry.url` échoue au démarrage avec une `ConfigurationException`.
+Le message est `fpsot.registry.mode is remote but quarkus.rest-client.registry.url is not set`.
+`RemoteModeNoUrlTest` du module de déploiement le vérifie, donc une telle construction ne passe jamais son contrôle de disponibilité.
+
+`RemoteServerDownIT` dirige le client vers un port fermé.
+Le compte échoue, et le client transforme l’échec en `RegistryUnavailableException`.
+La capacité `notice` répond 503 avec le type de problème `unavailable` d’API-032, sans nom de classe.
+
+[source,json]
+----
+{"type":"https://fpsot.org/problems/unavailable","status":503,"title":"The server cannot answer for now","detail":"The registry cannot answer for now. Try again later."}
+----
+
+Le client envoie au registre l’en-tête `Authorization` de la requête entrante.
+Le registre du conteneur tire donc le même acteur qu’un registre intégré.
+
+Les scénarios Cucumber `@CAP-501` et `@CAP-507` s’exécutent dans les deux constructions.
+La construction intégrée exécute le scénario de l’adaptateur local.
+La construction distante exécute les scénarios du client et des routes absentes.
+
+== Propriétés de construction et mode
+
+`IfBuildPropertyTest` construit sans `fpsot.registry.mode`.
+L’adaptateur intégré `LocalFilingService` est présent, car il déclare `enableIfMissing = true`.
+`IfBuildPropertyRemoteTest` construit avec `fpsot.registry.mode=remote` et un bean d’essai qui tient lieu de client.
+Le mode distant ne contient aucun côté serveur, selon CAP-507.
+L’adaptateur intégré, les ressources REST, le filtre d’idempotence, la vérification de disponibilité et les compteurs ne sont pas construits.
+Chaque chemin sous `/registry/v1` répond 404.
+
+Le mode distant n’a pas besoin non plus de base de données du registre.
+Le module de déploiement règle alors par défaut trois clés d’exécution à `false`.
+Ce sont `quarkus.datasource.registry.active`, `quarkus.hibernate-orm.registry.active` et `quarkus.flyway.registry.active`.
+La configuration d’essai n’en règle aucune et n’a aucune URL JDBC.
+Sans ces valeurs par défaut, le démarrage a échoué avec ce message.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: Unable to find datasource 'registry' for persistence unit 'registry': Bean is not active: SYNTHETIC bean [class=io.agroal.api.AgroalDataSource, id=<id>]
+----
+
+L’assemblage déclare encore l’unité de persistance `registry` avec son paquet.
+Sans cette déclaration, les entités du module d’exécution rejoignent l’unité de persistance par défaut.
+Le démarrage échoue alors sur la source de données par défaut.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: Unable to find datasource '<default>' for persistence unit '<default>': Bean is not active: SYNTHETIC bean [class=io.agroal.api.AgroalDataSource, id=<id>]
+----
+
+`UnknownModeFailsBuildTest` construit avec une faute de frappe dans le mode.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.mode must be embedded or remote, not embeded
+----
+
+== Validation de la configuration
+
+`ConfigValidationTest` règle `fpsot.registry.unknown=1`.
+Le démarrage échoue.
+
+[source,text]
+----
+io.smallrye.config.ConfigValidationException: Configuration validation failed:
+	SRCFG00050: fpsot.registry.unknown in PropertiesConfigSource[source=<application.properties>]:3 does not map to any root
+----
+
+Une première version avait une racine de construction sur le même préfixe `fpsot.registry`.
+Avec cette racine, le même essai démarrait sans aucune erreur.
+Quarkus ignore alors toute clé inconnue sous le préfixe partagé, à l’exécution aussi.
+La capacité garde donc une seule correspondance sur son préfixe, celle d’exécution.
+Cette correspondance déclare aussi `mode`, que seule la construction lit.
+
+== L’horloge fixe
+
+Une construction d’essai peut régler `fpsot.registry.clock=fixed`.
+`IfBuildPropertyTest` l’emploie sur sa base de données.
+`FixedClockProdGuardTest` construit un jar de production avec le même réglage, et la construction échoue.
+
+[source,text]
+----
+io.quarkus.builder.BuildException: Build failure: Build failed due to errors
+	[error]: Build step io.quarkus.arc.deployment.ArcProcessor#generateResources threw an exception: jakarta.enterprise.inject.spi.DeploymentException: io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.clock=fixed is allowed in test and dev builds only
+----
+
+Le contrôle de construction voit les valeurs que voit la construction.
+Un second contrôle s’exécute au démarrage, pour une valeur donnée seulement à l’exécution.
+`FixedClockRunTimeGuardTest` démarre un jar de production avec l’horloge réglée par une propriété système.
+Le démarrage échoue, et le processus se termine avec un code non nul.
+
+[source,text]
+----
+io.quarkus.runtime.configuration.ConfigurationException: fpsot.registry.clock=fixed is allowed in the test and dev profiles only
+----
+
+== Démarrer sans base de données
+
+La capacité démarre quand la source de données `registry` est inactive.
+Sa vérification de disponibilité indique alors qu’elle n’est pas disponible, avec `datasource` à `inactive`.
+`ReadinessCheckTest` le prouve.
+
+Quarkus fait échouer le démarrage quand un bean reçoit directement une source de données ou une unité de persistance inactive.
+La première exécution a montré ce message.
+
+[source,text]
+----
+io.quarkus.arc.InactiveBeanException: Bean is not active: SYNTHETIC bean [class=io.agroal.api.AgroalDataSource, id=<id>]
+Reason: Datasource 'registry' was deactivated automatically because its URL is not set. [...]
+----
+
+Les beans du module d’exécution cherchent maintenant l’unité de persistance et la source de données à l’usage.
+
+== Démonstration 1 : deux capacités dans un assemblage
+
+L’assemblage de référence contient la capacité registre et la capacité synthétique `notice`.
+`notice` possède le schéma `notice`, le préfixe `fpsot.notice` et le chemin `/notice/v1/periods`.
+Elle compte les déclarations d’une période par le port `FilingService` du module d’API.
+
+`CompositionIT` exécute le jar de l’assemblage contre un seul PostgreSQL 18.
+`GET /registry/v1/openapi` répond 303, et `GET /notice/v1/periods` répond 200.
+Flyway a écrit sept migrations dans `registry.flyway_schema_history` et une dans `notice.flyway_schema_history`.
+La disponibilité de l’interface de gestion énumère les vérifications `fpsot-psc-registry` et `fpsot-psc-notice`.
+
+`DescriptorsTest` lit les deux descripteurs d’extension du chemin de classes.
+Ils fournissent `org.fpsot.psc.registry` et `org.fpsot.psc.notice`.
+Leurs préfixes de configuration sont `fpsot.registry.` et `fpsot.notice.`.
+`NoticeAloneTest` démarre `notice` sans module du registre et avec un port d’essai.
+Il compte une déclaration de juin 2026, donc `notice` n’a besoin que du module d’API.
+
+== Démonstration 4 : deux schémas dans une base de données
+
+`PostgresResource` démarre un seul conteneur PostgreSQL 18 avec la base de données `city`.
+Il donne aux deux sources de données la même URL JDBC, et les Dev Services restent désactivés.
+`TwoSchemasIT` trouve les schémas `registry` et `notice` dans cette seule base de données.
+Il compte les clés étrangères dont les deux tables se trouvent dans des schémas différents.
+Le compte est 0, alors que le schéma `registry` a ses propres clés étrangères.
+
+== Démonstration 5 : deux documents OpenAPI
+
+`OpenApiDocumentsIT` lit les trois documents de l’assemblage.
+`/q/openapi-registry` ne contient que des chemins sous `/registry/v1/`.
+`/q/openapi-notice` ne contient que `/notice/v1/periods`.
+`/q/openapi` contient les deux ensembles de chemins.
+Aucun document ne montre les montages d’essai de l’assemblage.
+
+L’interface de gestion de l’assemblage est active.
+SmallRye OpenAPI sert alors par défaut les documents sur le port de gestion.
+La redirection de `/registry/v1/openapi` pointe vers le port principal, où le document répondait alors 404.
+L’assemblage règle donc `quarkus.smallrye-openapi.management.enabled=false`.
+
+Le document du registre ne déclare aucune entrée `servers`.
+Chaque chemin porte plutôt le chemin de base `/registry`.
+API-019 demande le chemin de base dans l’URL du serveur, donc cet écart reste ouvert.
+
+== Démonstration 6 : la nomenclature après celle de Quarkus
+
+Le POM de l’assemblage importe d’abord `quarkus-bom`, puis `fpsot-psc-registry-bom`.
+Il déclare les modules de la capacité sans versions, et la nomenclature les fournit.
+Les règles Enforcer `requireUpperBoundDeps` et `dependencyConvergence` réussissent sur l’assemblage.
+L’outil `tools/bomcheck` vérifie la nomenclature aplatie elle-même.
+
+== Démonstration 7 : construction native
+
+Le profil Maven `native` de l’assemblage construit l’exécutable dans un conteneur, avec Podman.
+L’outil de construction est `quay.io/quarkus/ubi9-quarkus-mandrel-builder-image`, fixé par empreinte selon COD-209.
+Son empreinte est `sha256:cbceaaeb4d048a7ae67137a111a0e5573fdd8d2b3f2c035df2a92ad487e038f4`, l’étiquette `jdk-25` le 2026-12-27.
+Il exécute Mandrel 25.0.5.1-Final sur le JDK 25.0.5.1.
+Le POM et `application.properties` font foi pour les empreintes fixées de cette page.
+
+Le profil règle `quarkus.native.march=compatibility` selon CAP-605.
+Il limite la construction à `--parallelism=8` et à `quarkus.native.native-image-xmx=6g`, selon COD-209.
+Il ajoute `-J-XX:TieredStopAtLevel=1`.
+Quarkus demande lui-même à `native-image` le JSON de sortie de construction, `<app>-runner-build-output-stats.json`.
+La ligne complète des arguments se trouve dans le compte rendu de construction ci-dessous.
+
+=== Les essais d’intégration contre l’exécutable
+
+La commande exécute toute la suite de la construction intégrée contre l’exécutable, selon COD-210 :
+
+[source,shell]
+----
+./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=false
+----
+
+Le profil `it` construit le profil `test` de Quarkus, donc les montages existent.
+Failsafe règle `quarkus.test.integration-test-artifact-type=native`.
+Chaque classe d’essai démarre l’exécutable contre un seul conteneur PostgreSQL 18.
+
+[cols="2,1,3"]
+|===
+|Essai |Résultat |Note
+
+|`AuthenticationIT` |8 réussis |Identité, rôles, vues et corps des problèmes.
+|`CompositionIT` |3 réussis |
+|`ConformanceExportIT` |1 réussi |Le vérificateur de la spécification réussit sur l’exportation.
+|`CorrectionTargetIT` |1 réussi |
+|`CucumberIT` |2 réussis |13 scénarios par langue.
+|`HealthAndMetricsIT` |2 réussis |
+|`IdempotencyIT` |4 réussis |
+|`OpenApiDocumentsIT` |3 réussis |
+|`OutboxOrderIT` |1 réussi |
+|`OutboxRelayIT` |1 réussi |
+|`RefusedDecisionIT` |1 réussi |
+|`TwoSchemasIT` |2 réussis |
+|`VersionTablesIT` |1 réussi |
+|`RemoteModeIT` |2 ignorés |Construction distante seulement.
+|`RemoteServerDownIT` |1 ignoré |Construction distante seulement.
+|===
+
+L’exécutable a démarré en 0,13 à 0,25 seconde dans chaque essai.
+L’exécution a duré 3 minutes 37 secondes, dont 64 secondes pour `native-image`.
+La mémoire résidente maximale de `native-image` a été de 5,14 Go.
+L’exécutable fait 104 541 240 octets.
+
+La construction distante a aussi été exécutée en natif, avec `-Dfpsot.app.mode=remote` ajouté à la commande.
+Son exécutable contient le module client, et le serveur des essais est l’image d’essai JVM.
+`RemoteModeIT`, `RemoteModeNoUrlIT`, `CompositionIT` et les scénarios Cucumber distants ont réussi : 8 essais, aucun échec.
+Le fichier `remote-run.txt` du compte rendu de construction contient les comptes et les durées.
+Ces chiffres du mode distant natif viennent de la tête précédente de la branche, avant les changements d’identité.
+L’exécution native distante n’a pas été refaite, et l’exécution distante JVM a réussi sur la tête actuelle.
+
+La première construction native a échoué dans la phase d’analyse.
+Trois classes tenaient un `SecureRandom` statique, et Quarkus initialise les classes de l’application à la construction.
+`native-image` refuse dans le tas de l’image un générateur ensemencé par la construction.
+Une seule classe porteuse, `SecureRandoms`, garde maintenant le générateur.
+Le module de déploiement l’initialise à l’exécution avec un `RuntimeInitializedClassBuildItem`.
+`RunTimeInitializationTest` vérifie cet élément, et une règle ArchUnit garde les générateurs statiques dans la classe porteuse.
+
+Le module de déploiement enregistre les ressources que l’exécution lit, selon CAP-604.
+Ce sont les profils, le module de domaine, le fichier des parties, les schémas d’événements et les messages de problème.
+`NativeResourceRegistrationTest` vérifie chacune d’elles.
+Quarkus Flyway enregistre de lui-même les migrations.
+
+=== Le compte rendu de construction
+
+CAP-606 demande un compte rendu de construction pour une version native.
+Le compte rendu de cette construction se trouve sous `attachments/native/0.1.0/` du module anglais :
+
+* xref:en:attachment$native/0.1.0/native-image.args[`native-image.args`] : les arguments que Quarkus a passés à `native-image`, un par ligne.
+* xref:en:attachment$native/0.1.0/native-build-output.json[`native-build-output.json`] : la sortie de construction de `native-image`, tirée du fichier que Quarkus demande.
+* xref:en:attachment$native/0.1.0/remote-run.txt[`remote-run.txt`] : l’exécution native de la construction distante, avec ses comptes d’essais et ses durées.
+
+La copie JSON omet deux champs qui décrivent l’hôte de construction : sa mémoire totale et son nombre de cœurs.
+L’empreinte de l’outil de construction se trouve plus haut.
+
+Mandrel 25.0.5.1 n’offre aucune option pour une nomenclature intégrée, donc le compte rendu n’en contient aucune.
+L’extension `quarkus-cyclonedx` écrit plutôt une nomenclature de l’exécutable.
+L’exécutable n’est pas reproductible, comme CAP-606 s’y attend.
+Cette preuve locale ne porte aucune attestation de provenance selon CAP-701.
+L’assemblage est une cible d’essai, donc aucun flux de travail ne publie ni n’atteste ses images.
+
+=== L’image de conteneur
+
+Une construction `prod` produit l’image de conteneur native avec Jib :
+
+[source,shell]
+----
+./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=true -DskipITs
+----
+
+Avec `-DskipITs`, le profil `it` est inactif, donc la construction est `prod`.
+La base est `registry.access.redhat.com/ubi9/ubi-minimal:9.9`, fixée par son empreinte selon CAP-607.
+Son empreinte est `sha256:66d1fdeeb28ccb47a769750494fddba2b23ddbca7dc3958f67ede3ff1d501b3d`, lue le 2026-12-28.
+Cette image de base ne règle aucun utilisateur, donc le profil natif règle `quarkus.jib.user=1001`.
+L’étiquette est `0.1.0-SNAPSHOT`, sans le suffixe `-test` et sans le libellé d’une construction d’essai.
+
+`podman inspect` montre l’utilisateur `1001`, le répertoire de travail `/work` et le point d’entrée `./application`.
+Il montre les quatre libellés `org.opencontainers.image.source`, `.revision`, `.version` et `.licenses`.
+Le libellé `org.opencontainers.image.created` vient de l’image de base et donne sa date, pas la date de construction.
+
+L’image a tourné sur un réseau Podman à côté d’un conteneur PostgreSQL 18.
+Les migrations se sont exécutées par `QUARKUS_FLYWAY_REGISTRY_MIGRATE_AT_START=true` et la même clé pour `notice`.
+
+[cols="3,1"]
+|===
+|Contrôle |Réponse
+
+|`GET /q/health/ready` sur le port 9000 |200, `UP`
+|`GET /q/health/live` sur le port 9000 |200, `UP`
+|`GET /registry/v1/registers/pleasure-craft-licenses/chain` |200, `[]`
+|`GET /registry/test/clock` et `/registry/test/salts` |404
+|`id` dans le conteneur |`uid=1001`
+|===
+
+Les routes des montages ont répondu 404 même avec `FPSOT_APP_FIXTURES=true`, donc la construction `prod` n’en contient aucune.
+L’exécutable a démarré en 0,35 seconde avec les migrations et en 0,09 seconde sans elles.
+Le conteneur employait environ 58 Mo de mémoire au repos.
+`podman stop` a terminé le processus en environ une seconde, et le journal signale un arrêt propre.
+
+== Démonstration 8 : le vérificateur de la spécification
+
+`ConformanceExportIT` dépose les six déclarations du jeu d’essai par l’API.
+L’horloge fixe de la construction d’essai donne à chaque étape les instants du jeu d’essai.
+L’assemblage lit le journal une fois après la séquence 2.
+Le registre publie donc un point de contrôle de taille 2.
+L’essai fait ensuite une recherche, un extrait certifié pour un organisme et une vue publique.
+
+L’essai écrit ce que sert l’API dans la disposition de `examples/pleasure-craft`.
+Les sels viennent d’un montage de la construction d’essai, car l’API ne montre jamais un sel.
+Les événements viennent des fichiers du relais de la boîte d’envoi, une fois chaque ligne de la boîte d’envoi publiée.
+`scripts/run-conformance.sh` prend le vérificateur au commit de l’étiquette v0.2.0 et vérifie chaque fichier par SHA-256.
+Il exécute `check-examples.py` sur l’exportation, puis les cas de mutation de `test-examples.sh`.
+
+[source,text]
+----
+ok: the files of the specification match commit becbbddc84d9862863d4c7833b23acdd86f4dbbd
+== check-examples.py on the export
+PASS: filings 4, tombstones 2, chain entries 6, snapshots 7, extracts 2, profiles 3, packs 1, holder declarations 1, feature pairs 1
+ok: the export passes the checker
+== test-examples.sh: each broken copy of the export must fail for its reason
+note: linkml-validate is not installed, so only the structural check runs
+ok: case filing-edited-in-place fails
+[... 57 more cases ...]
+ok: case feature-unknown-filing-type fails
+PASS: every case
+----
+
+Les 59 cas de mutation ont chacun échoué pour leur propre raison.
+
+Le relais a publié douze événements, deux pour chaque déclaration.
+L’exportation en contient sept et en tient cinq à l’écart de l’entrée du vérificateur.
+Les quatre événements des déclarations 1 et 3 nomment des déclarations dont la destruction 4 a retiré le contenu.
+Le vérificateur veut que chaque événement nomme une déclaration que le registre contient.
+
+Le cinquième est le changement d’état de la destruction 4.
+Ses lignes portent le changement `destroyed`, que le schéma d’événement permet et que REG-102 exige.
+Le vérificateur compare les lignes avec les lignes ouvertes et terminées de la déclaration.
+Avec cet événement, le contrôle a échoué.
+L’essai vérifie quand même chacun des cinq événements contre son schéma et ses lignes exactes.
+
+[source,text]
+----
+FAIL: examples/pleasure-craft/events/04-state-changed.json: data.rows must list the rows that the filing opened and ended (REG-102)
+----
+
+La première exécution de l’essai a aussi trouvé que l’événement de destruction énumérait chaque ligne deux fois.
+Les déclarations 1 et 3 ouvraient toutes deux les trois mêmes lignes.
+Le module d’exécution énumère maintenant chaque ligne détruite une seule fois.
+
+La première exécution a aussi montré une lacune du registre.
+L’API refusait une vue publique sans sujets, donc elle ne pouvait pas montrer la vue publique du jeu d’essai.
+La vue publique d’un registre fermé ne nomme maintenant aucun sujet, aucun champ et aucune dernière déclaration.
+Elle énumère les champs omis avec leurs motifs, selon REG-012.
+
+== Les montages de l’assemblage de référence
+
+La construction d’essai contient deux montages sous `/registry/test/` : l’un règle l’horloge, l’autre lit les sels.
+Ils portent `@IfBuildProfile("test")`, donc une construction `prod` laisse de côté `/registry/test/*`.
+`ArchitectureTest.theFixturesNeedTheTestProfile` vérifie que chaque ressource de montage porte cette annotation avec la valeur `test`.
+Le profil Maven `it`, actif sauf si `skipITs` vaut `true`, construit le profil `test` de Quarkus.
+À l’exécution, chaque montage répond 404 sauf si `fpsot.app.fixtures=true` est réglé.
+Les ressources d’essai le règlent, et une image d’essai démarrée à la main garde les montages fermés.
+
+Les enregistrements d’affaires du relais suivent OBS-070 à OBS-073 dans la forme JSON Lines d’OBS-080.
+Chacun a le nom d’événement `org.fpsot.observability.activity.transitioned` et le cycle de vie `complete`.
+Sa clé d’activité est `record-filing` ou `change-register-state`, et son objet est la déclaration.
+
+== Verdicts sur la spécification sur les capacités
+
+La table ci-dessous reprend chaque constat sur la spécification sur les capacités que la preuve devait trancher.
+« Avant » est le verdict de la recherche qui a précédé la preuve, tiré des seules sources.
+« Après » est ce qu’ont observé la construction et les essais de ce dépôt.
+Chaque ligne finit par le changement que le correctif de la spécification sur les capacités devrait apporter.
+
+[cols="1,1,3,3",options="header"]
+|===
+|Règle |Avant |Après |Changement proposé
+
+|CAP-105
+|Confirmée sur l’échec, contredite sur le mécanisme
+|Confirmée. Un nom de capacité en double a fait échouer la construction avec le message de la démonstration 1. Un jar d’essai qui ne contient qu’un descripteur n’est pas une extension pour l’amorçage des essais.
+|Nommer `<capabilities><provides>` du but `extension-descriptor`, et non la fonctionnalité, et citer le guide des capacités.
+
+|CAP-200 à CAP-202, CAP-408
+|Confirmées
+|Confirmées. Les deux voies, la voie productrice et l’alternative sélectionnée l’ont emporté comme prévu. Une égalité a fait échouer la construction.
+|Ajouter que `quarkus.arc.selected-alternatives` donne la priorité `Integer.MAX_VALUE`, et la note sur `@DefaultBean` en 4.0.
+
+|CAP-203
+|Partiellement contredite
+|Contredite davantage. ArC échoue sur les points d’injection avant de lire un `ValidationErrorBuildItem`. Le contrôle doit s’exécuter après la découverte des beans et lever `UnsatisfiedResolutionException`.
+|Retirer `ValidationErrorBuildItem` de la règle. Garder `ConfigurationException` pour un contrôle à l’exécution, et nommer SRCFG00050 pour une clé inconnue.
+
+|CAP-205
+|Confirmée sur l’ordre, contredite avec CAP-201
+|Confirmée. La chaîne s’est exécutée dans l’ordre 100, 10, 0. Une seule alternative a retiré chaque membre ordinaire.
+|Un membre de chaîne doit être un bean ordinaire, et un type de chaîne et un type à fournisseur unique restent des types différents.
+
+|CAP-206, CAP-501
+|Confirmées avec une réserve
+|Confirmées. L’adaptateur intégré demande `enableIfMissing = true`.
+|Ajouter la réserve sur `enableIfMissing`.
+
+|CAP-208
+|Confirmée pour 3.40
+|Confirmée. Chaque essai d’extension emploie `QuarkusExtensionTest` de `quarkus-junit-internal`.
+|Indiquer les versions où la classe existe.
+
+|CAP-400, CAP-401
+|Confirmées
+|Confirmées en mode intégré. En mode distant, la clé des paquets reste obligatoire, et l’extension règle les trois clés `active` à `false`.
+|Dire quelles clés d’assemblage restent en mode distant, et que l’extension désactive la source de données, l’unité et Flyway.
+
+|CAP-402
+|Règle gardée, justification contredite
+|Confirmée. Aucune clé étrangère ne traverse les schémas `registry` et `notice`.
+|Changer la justification seulement.
+
+|CAP-403
+|Contredite sur la formulation
+|Non exécutée comme essai négatif. L’assemblage garde `quarkus.rest.fail-on-duplicate=true`.
+|Comme proposé avant la preuve.
+
+|CAP-404
+|Confirmée
+|Confirmée. La démonstration 5 a trouvé un document par capacité, `/q/openapi-registry` et `/q/openapi-notice`. Avec l’interface de gestion active, SmallRye OpenAPI a déplacé les documents vers le port de gestion.
+|Ajouter qu’un assemblage avec une interface de gestion règle `quarkus.smallrye-openapi.management.enabled=false`.
+
+|CAP-405
+|Confirmée
+|Confirmée. L’exécution en conteneur a répondu sur le port 9000 pour la disponibilité et l’activité. Les essais de santé ont réussi en JVM et en natif.
+|Aucun.
+
+|CAP-407
+|Confirmée sur la validation, contredite sur la collision
+|Contredite davantage. Une racine de construction sur le préfixe a désactivé le contrôle des clés inconnues pour tout le préfixe.
+|Exiger une seule correspondance d’exécution sur le préfixe. Une clé de construction y est déclarée, et la construction la lit par `ConfigProvider`.
+
+|CAP-409
+|Ouverte
+|Ouverte. Les événements emploient les types de la spécification sur les registres, `org.fpsot.registry.<resource>.<event>`.
+|Trancher la forme du type avec NAM-050 et REG-102.
+
+|CAP-410
+|Confirmée, formulation à changer
+|Partiellement montrée. Le registre écrit sa propre table de boîte d’envoi, `registry.outbox_event`, et `-app` exécute un seul relais. La capacité `notice` n’a pas de boîte d’envoi. L’extension de boîte d’envoi de Debezium ne lie que l’unité de persistance par défaut, donc le registre ne l’emploie pas.
+|Une table de boîte d’envoi par capacité, dans son propre schéma, et un relais par application.
+
+|CAP-500
+|Confirmée sur la sémantique, ouverte sur le coût
+|Changée. Les essais de transaction montrent que `FilingService` exécute chaque appel avec `REQUIRES_NEW` et que les sept types fournisseurs rejoignent cette transaction. Le coût en connexions n’a pas été mesuré.
+|Appliquer `REQUIRES_NEW` au seul port et laisser les types fournisseurs rejoindre la transaction de l’appelant. Garder le coût ouvert.
+
+|CAP-502
+|Confirmée, mauvaise citation
+|Confirmée. Le client règle les délais de 15000 ms et de 30000 ms.
+|Corriger la citation de SEC-040.
+
+|CAP-503
+|Confirmée par la spécification du client REST
+|Non exécutée. Le client porte `@Timeout`, `@CircuitBreaker` et `@Retry`, ce dernier sur les seuls appels idempotents. Un essai vérifie la présence des annotations, et aucun essai n’en a exercé l’effet.
+|Citer la spécification MicroProfile Rest Client 4.0.
+
+|Nouvelle, à côté de CAP-500 à CAP-503
+|Absente de la recherche
+|La première revue a trouvé l’acteur et ses rôles lus dans le corps de la requête. La correction les lit dans la `SecurityIdentity` de Quarkus, et chaque route exige une identité. En mode distant, le client envoie l’en-tête `Authorization` de la requête entrante.
+|Ajouter une règle : une capacité tire l’acteur de l’identité de sécurité, jamais du corps de la requête, et un adaptateur distant transmet les justificatifs.
+
+|CAP-505
+|Formulation à changer
+|Confirmée. `@QuarkusIntegrationTest` exécute un seul artefact, donc l’assemblage demande une construction par mode.
+|Dire que l’assemblage de référence demande une construction par mode, et dire comment câbler le mode distant.
+
+|CAP-506
+|Ouverte
+|Déclarée dans le README et sur la page des exigences.
+|Aucun.
+
+|CAP-507
+|Ouverte
+|Partiellement montrée. La construction distante répond 404 sur chaque chemin du registre. Elle garde le module d’exécution, inactif.
+|Permettre à un assemblage de référence qui prouve les deux modes de garder le module d’exécution inactif, ou exiger un second assemblage.
+
+|CAP-508
+|Ouverte
+|Ouverte. La preuve n’a pas exercé la boîte d’envoi d’un appelant distant.
+|Hérite du changement de CAP-410.
+
+|CAP-602, CAP-603
+|Ouvertes jusqu’à l’exécution native
+|Confirmées. Chaque module de code déclare `fpsot.native.since=0.1.0`, et les exécutions natives des deux modes ont réussi.
+|Aucun.
+
+|CAP-604
+|Absente de la table de recherche
+|Confirmée. Le module de déploiement enregistre les ressources, et un `SecureRandom` statique a dû passer dans une classe initialisée à l’exécution.
+|Ajouter l’initialisation à l’exécution d’une classe qui tient un générateur ensemencé.
+
+|CAP-606
+|Absente de la table de recherche
+|Contredite. Mandrel 25.0.5.1 n’offre aucune option pour une nomenclature intégrée.
+|Retirer la nomenclature intégrée du compte rendu de construction, ou la lier à une édition de GraalVM qui l’offre.
+
+|CAP-607
+|Partiellement confirmée
+|Changée. `ubi-minimal` ne règle aucun utilisateur, donc l’image native règle `quarkus.jib.user=1001`. Le libellé `created` vient de l’image de base.
+|Dire que la construction règle l’utilisateur non root quand l’image de base n’en a pas, et régler `created` à la construction.
+
+|CAP-701
+|Ouverte
+|Ouverte. Cette preuve locale ne porte ni provenance, ni nomenclature logicielle, ni VEX.
+|Le flux de publication en décide.
+
+|CAP-704
+|Ouverte
+|Ouverte, auprès des conseillers juridiques.
+|Aucun avant leur réponse.
+
+|CAP-902
+|Contredite sur une barrière
+|Confirmée. `DescriptorsTest` affirme statiquement des préfixes distincts.
+|Comme proposé avant la preuve.
+|===
+
+La preuve a aussi trouvé des problèmes pour des spécifications sœurs :
+
+* API-019 demande le chemin de base dans l’entrée `servers`, et le document n’en a aucune.
+* Le vérificateur de REG-102 refuse l’événement `state.changed` d’une destruction que la règle exige.
+* REG-024 n’énonce aucune transition permise des états de paiement et de révision.
+* OBS-071 n’a aucun schéma pour la clé d’activité d’un enregistrement d’affaires.

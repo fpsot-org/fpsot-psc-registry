@@ -8,7 +8,7 @@
   <parent>
     <groupId>org.fpsot.psc.registry</groupId>
     <artifactId>fpsot-psc-registry-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
 
@@ -21,6 +21,324 @@
   <properties>
     <!-- CAP-603: native support since this release, declared in this POM and never inherited. -->
     <fpsot.native.since>0.1.0</fpsot.native.since>
+    <!-- CAP-308: the reference assembly is never a product, so it is never published. -->
     <maven.deploy.skip>true</maven.deploy.skip>
+    <!-- The mode of the filing service port, read by the Quarkus build of this module (CAP-501). The
+         remote build passes -Dfpsot.app.mode=remote, which activates the profile mode-remote. A system
+         property fpsot.registry.mode would also reach the extension tests of the deployment module. -->
+    <fpsot.registry.mode>embedded</fpsot.registry.mode>
+    <!-- true lets the tests of remote mode skip when the image of the embedded build is absent or stale. -->
+    <fpsot.app.allow-missing-image>false</fpsot.app.allow-missing-image>
+    <!-- The PostgreSQL image of the integration tests; the db-matrix job of CI passes another (TST-014). -->
+    <fpsot.test.postgres.image>postgres:18</fpsot.test.postgres.image>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- The core first, then the capability BOM (CAP-302). -->
+      <dependency>
+        <groupId>${quarkus.platform.group-id}</groupId>
+        <artifactId>${quarkus.platform.artifact-id}</artifactId>
+        <version>${quarkus.platform.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.fpsot.psc.registry</groupId>
+        <artifactId>fpsot-psc-registry-bom</artifactId>
+        <version>${project.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <!-- The two capabilities; the Quarkus build adds their deployment modules. Versions from the BOM. -->
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-runtime</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-client</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.notice</groupId>
+      <artifactId>fpsot-psc-notice-runtime</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+
+    <!-- The assembly keys of CAP-401 to CAP-404 and the platform pieces of the assembly. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-hibernate-orm</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-jdbc-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-flyway</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-openapi</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-health</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-micrometer-registry-prometheus</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-cyclonedx</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-container-image-jib</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-rest-client</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-fault-tolerance</artifactId>
+    </dependency>
+
+    <!-- Build order only: the deployment modules of the reactor are built before the assembly. -->
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-deployment</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.notice</groupId>
+      <artifactId>fpsot-psc-notice-deployment</artifactId>
+      <version>${project.version}</version>
+      <type>pom</type>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
+    <!-- Test. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-junit</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>rest-assured</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-java</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- The JSON report of Cucumber needs this module; the Quarkus BOM manages it. -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.datatype</groupId>
+      <artifactId>jackson-datatype-jdk8</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.fpsot.psc.registry</groupId>
+      <artifactId>fpsot-psc-registry-model</artifactId>
+      <version>${project.version}</version>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>${quarkus.platform.group-id}</groupId>
+        <artifactId>quarkus-maven-plugin</artifactId>
+        <extensions>true</extensions>
+        <configuration>
+          <!-- The build reads the mode from here; a property of the POM alone does not reach it. -->
+          <properties>
+            <fpsot.registry.mode>${fpsot.registry.mode}</fpsot.registry.mode>
+          </properties>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>build</goal>
+              <goal>generate-code</goal>
+              <goal>generate-code-tests</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <fpsot.registry.mode>${fpsot.registry.mode}</fpsot.registry.mode>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <systemPropertyVariables>
+            <native.image.path>${project.build.directory}/${project.build.finalName}-runner</native.image.path>
+            <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+            <maven.home>${maven.home}</maven.home>
+            <fpsot.registry.mode>${fpsot.registry.mode}</fpsot.registry.mode>
+            <fpsot.app.basedir>${project.basedir}</fpsot.app.basedir>
+            <fpsot.app.image>localhost/fpsot-org/fpsot-psc-registry-app:${project.version}-test</fpsot.app.image>
+            <fpsot.app.allow-missing-image>${fpsot.app.allow-missing-image}</fpsot.app.allow-missing-image>
+            <fpsot.app.image-id-file>${project.build.directory}/jib-image.id</fpsot.app.image-id-file>
+            <fpsot.test.postgres.image>${fpsot.test.postgres.image}</fpsot.test.postgres.image>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <!-- The build of the integration tests, active unless skipITs is true: the test profile of
+           Quarkus adds the fixtures of the assembly and tags the image -test (CAP-308). A build with
+           -DskipITs is a prod build without fixtures. -->
+      <id>it</id>
+      <activation>
+        <property>
+          <name>skipITs</name>
+          <value>!true</value>
+        </property>
+      </activation>
+      <properties>
+        <quarkus.profile>test</quarkus.profile>
+      </properties>
+      <dependencies>
+        <!-- The synthetic users of the tests and Basic authentication, in the test build only: the
+             prod build ships no user and no mechanism. The registry takes the actor from the
+             identity (REG-025). -->
+        <dependency>
+          <groupId>io.quarkus</groupId>
+          <artifactId>quarkus-elytron-security-properties-file</artifactId>
+        </dependency>
+      </dependencies>
+      <build>
+        <resources>
+          <resource>
+            <directory>src/main/resources</directory>
+          </resource>
+          <!-- application-test.properties: the users of the test profile. -->
+          <resource>
+            <directory>src/test-build/resources</directory>
+          </resource>
+        </resources>
+      </build>
+    </profile>
+    <profile>
+      <!-- The native build of the assembly (demonstration 7): -Dnative also activates the native profile
+           of the parent. The builder runs in a container, so the build host needs no GraalVM. -->
+      <id>native</id>
+      <activation>
+        <property>
+          <name>native</name>
+        </property>
+      </activation>
+      <properties>
+        <quarkus.native.container-build>true</quarkus.native.container-build>
+        <quarkus.native.container-runtime>podman</quarkus.native.container-runtime>
+        <!-- COD-209: Mandrel 25 builder pinned by digest; tag jdk-25 (Mandrel 25.0.5.1-Final), read 2026-12-27. -->
+        <quarkus.native.builder-image>quay.io/quarkus/ubi9-quarkus-mandrel-builder-image@sha256:cbceaaeb4d048a7ae67137a111a0e5573fdd8d2b3f2c035df2a92ad487e038f4</quarkus.native.builder-image>
+        <quarkus.native.builder-image.pull>missing</quarkus.native.builder-image.pull>
+        <!-- CAP-605: the executable runs on hardware the build does not know. -->
+        <quarkus.native.march>compatibility</quarkus.native.march>
+        <!-- COD-209: memory and thread caps for shared build hosts. Quarkus already asks native-image for
+             the build output JSON of CAP-606: target/<app>-runner-build-output-stats.json. -->
+        <quarkus.native.native-image-xmx>6g</quarkus.native.native-image-xmx>
+        <quarkus.native.additional-build-args>--parallelism=8,-J-XX:TieredStopAtLevel=1</quarkus.native.additional-build-args>
+        <!-- CAP-607: the native image runs as the non-root user of the Quarkus native images. -->
+        <quarkus.jib.user>1001</quarkus.jib.user>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <systemPropertyVariables>
+                <!-- COD-210: the integration tests run against the native executable. -->
+                <quarkus.test.integration-test-artifact-type>native</quarkus.test.integration-test-artifact-type>
+              </systemPropertyVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
+      <!-- Jib loads the image with Podman instead of Docker: -Ppodman. -->
+      <id>podman</id>
+      <properties>
+        <quarkus.jib.docker-executable-name>podman</quarkus.jib.docker-executable-name>
+      </properties>
+    </profile>
+    <profile>
+      <!-- The remote build of the assembly: the client module provides the filing service port,
+           which calls a registry in another process (CAP-501, demonstration 3). -->
+      <id>mode-remote</id>
+      <activation>
+        <property>
+          <name>fpsot.app.mode</name>
+          <value>remote</value>
+        </property>
+      </activation>
+      <properties>
+        <fpsot.registry.mode>remote</fpsot.registry.mode>
+      </properties>
+    </profile>
+  </profiles>
 </project>

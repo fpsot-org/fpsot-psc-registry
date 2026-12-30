@@ -60,7 +60,7 @@ while IFS= read -r -d '' pom; do
     echo "FAIL $pom: declare exactly one of fpsot.native.since or fpsot.native=jvm-only (found $((n_since + n_jvm)))"
     failed=1
   fi
-done < <(find . \( -name target -o -name .git -o -name .superpowers -o -name node_modules \) -prune \
+done < <(find . -type d \( -name '.?*' -o -name target -o -name node_modules -o -name testdata \) -prune \
   -o -name pom.xml ! -path ./pom.xml -print0 | sort -z)
 
 if [[ "$failed" -ne 0 ]]; then

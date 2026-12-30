@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+.Français
+* xref:fr:index.adoc[Capacité registre]
+* xref:fr:version-history.adoc[Historique des versions]
+* xref:fr:terminology.adoc[Terminologie]
+* xref:fr:functionalities.adoc[Fonctionnalités]
+* xref:fr:requirements.adoc[Exigences et conformité]
+* xref:fr:data-structures.adoc[Structures de données]
+* xref:fr:workflows.adoc[Flux de travail et démarrage]
+* xref:fr:testing.adoc[Essais]
+* xref:fr:other-resources.adoc[Autres ressources]
+* Référence
+** xref:fr:configuration.adoc[Configuration]
+** xref:fr:provider-types.adoc[Types fournisseurs]
+** xref:fr:override.adoc[Voies de remplacement]
+** xref:fr:govstack-alignment.adoc[Alignement sur GovStack]
+** xref:fr:support-matrix.adoc[Matrice de soutien]
+** xref:fr:proof-of-concept.adoc[Preuve de concept]

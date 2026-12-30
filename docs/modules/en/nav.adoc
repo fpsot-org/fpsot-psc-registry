@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+.English
+* xref:en:index.adoc[Registry capability]
+* xref:en:version-history.adoc[Version history]
+* xref:en:terminology.adoc[Terminology]
+* xref:en:functionalities.adoc[Functionalities]
+* xref:en:requirements.adoc[Requirements and conformance]
+* xref:en:data-structures.adoc[Data structures]
+* xref:en:workflows.adoc[Workflows and getting started]
+* xref:en:testing.adoc[Testing]
+* xref:en:other-resources.adoc[Other resources]
+* Reference
+** xref:en:configuration.adoc[Configuration]
+** xref:en:provider-types.adoc[Provider types]
+** xref:en:override.adoc[Override routes]
+** xref:en:govstack-alignment.adoc[GovStack alignment]
+** xref:en:support-matrix.adoc[Support matrix]
+** xref:en:proof-of-concept.adoc[Proof of concept]

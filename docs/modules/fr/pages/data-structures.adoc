@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+= Structures de données
+:description: Le modèle, le schéma de base de données, les événements et les détails de problème de la capacité registre.
+
+== Le modèle
+
+Le module `fpsot-psc-registry-model` contient des enregistrements Java produits à partir des modèles LinkML de la spécification sur les registres.
+Il contient aussi le modèle des parties et les types de données que ces modèles importent.
+Le script `model/generate.py` écrit les enregistrements, et `model/test-model.sh` les vérifie.
+
+Le module des règles livre les données publiées que le registre lit :
+
+* le module de domaine `pleasure-craft`, sous `fpsot/registry/packs/` ;
+* les profils juridictionnels `core`, `ca-federal` et `ca-qc`, sous `fpsot/registry/profiles/`.
+
+Le module d’exécution livre un fichier synthétique de parties, `fpsot/registry/parties.json`.
+
+== Le schéma de base de données
+
+Chaque table réside dans le schéma `registry` de PostgreSQL, et aucune clé étrangère n’en sort, selon CAP-402.
+Sept migrations Flyway sous `db/migration/registry/` créent les tables.
+
+[cols="1,3",options="header"]
+|===
+|Migration |Tables
+
+|`V001__filing.sql` |`filing`, `filing_salt`, `idempotency_record`
+|`V002__chain.sql` |`chain_entry`, `tombstone`
+|`V003__log.sql` |`log_leaf`, `log_checkpoint`
+|`V004__version.sql` |`asset_version`, `owner_group_version`, `entitlement_version`, `encumbrance_version`, `destroyed_row`
+|`V005__view.sql` |`search_record`, `extract`
+|`V006__outbox.sql` |`outbox_event`
+|`V007__order_and_record_time.sql` |`outbox_event.seq` et la colonne `record_to` de chaque table de versions
+|===
+
+Les lectures n’emploient jamais les tables de versions : un instantané, une recherche ou un extrait rejoue les déclarations.
+Les tables de versions sont la projection stockée de REG-043, pour les rapports et les audits.
+
+Chaque achèvement n’écrit que les versions qu’il ouvre ou ferme, dans sa propre transaction.
+Une version porte son temps de validité, et son moment d’enregistrement de `record_from` à `record_to`.
+`record_from` est l’instant d’achèvement de la déclaration qui a ouvert la version.
+`record_to` est l’instant d’achèvement de la déclaration qui l’a remplacée, ou reste vide tant que la version tient.
+Une destruction supprime chaque version qu’une déclaration détruite a ouverte, selon REG-093.
+
+Le relais publie la boîte d’envoi dans l’ordre de la colonne `seq`, qui suit l’insertion de chaque ligne.
+
+== Événements
+
+Chaque événement est une enveloppe CloudEvents 1.0 en JSON.
+Sa `source` est le chemin de base de la capacité suivi de `/v1/filings`, donc `/registry/v1/filings` par défaut.
+
+[cols="2,3",options="header"]
+|===
+|Type |Quand
+
+|`org.fpsot.registry.filing.recorded` |Une déclaration est achevée, rejetée ou retirée.
+|`org.fpsot.registry.state.changed` |Une déclaration achevée ouvre ou termine des lignes.
+|===
+
+La spécification sur les registres publie le schéma JSON de chaque type d’événement.
+Les lignes d’un événement `state.changed` portent le changement `opened`, `ended` ou `destroyed`.
+
+== Détails de problème
+
+Les erreurs suivent la RFC 9457, en anglais ou en français.
+Le module d’API nomme les types de problème dans `ProblemTypes` et les membres supplémentaires dans `ProblemMembers`.
+Les membres sont `reason`, `firstFilingId` et `rejectionReason`.
+Les deux modes lèvent `RegistryProblemException` avec le même type et les mêmes membres.

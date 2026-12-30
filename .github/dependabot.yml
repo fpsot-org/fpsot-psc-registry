@@ -5,7 +5,22 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # A new release waits a week before an update proposes it (zizmor dependabot-cooldown).
+    cooldown:
+      default-days: 7
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    # A new release waits a week before an update proposes it (zizmor dependabot-cooldown).
+    cooldown:
+      default-days: 7
+  - package-ecosystem: "gomod"
+    directories:
+      - "/tools/bomcheck"
+      - "/tools/matrixgen"
+    schedule:
+      interval: "weekly"
+    # A new release waits a week before an update proposes it (zizmor dependabot-cooldown).
+    cooldown:
+      default-days: 7

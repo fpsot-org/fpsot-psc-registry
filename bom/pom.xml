@@ -8,7 +8,7 @@
   <parent>
     <groupId>org.fpsot.psc.registry</groupId>
     <artifactId>fpsot-psc-registry-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
 
@@ -22,4 +22,80 @@
     <!-- CAP-603: this module ships no code that runs, declared in this POM and never inherited. -->
     <fpsot.native>jvm-only</fpsot.native>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- The core first: its constraints are never overridden (CAP-300). An adopter imports
+           quarkus-bom before this BOM too (CAP-302). -->
+      <dependency>
+        <groupId>${quarkus.platform.group-id}</groupId>
+        <artifactId>${quarkus.platform.artifact-id}</artifactId>
+        <version>${quarkus.platform.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <!-- Every published module of the capability at the one version of the release (CAP-301). -->
+      <dependency>
+        <groupId>org.fpsot.psc.registry</groupId>
+        <artifactId>fpsot-psc-registry-model</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.fpsot.psc.registry</groupId>
+        <artifactId>fpsot-psc-registry-rules</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.fpsot.psc.registry</groupId>
+        <artifactId>fpsot-psc-registry-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.fpsot.psc.registry</groupId>
+        <artifactId>fpsot-psc-registry-runtime</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.fpsot.psc.registry</groupId>
+        <artifactId>fpsot-psc-registry-deployment</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.fpsot.psc.registry</groupId>
+        <artifactId>fpsot-psc-registry-client</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <plugins>
+      <plugin>
+        <!-- The published BOM keeps its dependencyManagement and properties and drops the parent
+             and the build (flattenMode bom). -->
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>flatten-maven-plugin</artifactId>
+        <configuration>
+          <flattenMode>bom</flattenMode>
+          <updatePomFile>true</updatePomFile>
+        </configuration>
+        <executions>
+          <execution>
+            <id>flatten</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>flatten</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>flatten-clean</id>
+            <phase>clean</phase>
+            <goals>
+              <goal>clean</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

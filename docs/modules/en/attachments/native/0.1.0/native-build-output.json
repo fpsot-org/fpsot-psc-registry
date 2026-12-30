@@ -1,0 +1,68 @@
+{
+  "resource_usage": {
+    "memory": {
+      "peak_rss_bytes": 5144502272
+    },
+    "garbage_collection": {
+      "count": 1924,
+      "total_secs": 5.759,
+      "max_heap": 5726797824
+    },
+    "cpu": {
+      "load": 6.225271513398763,
+      "parallelism": 8
+    },
+    "total_secs": 64.472979099
+  },
+  "image_details": {
+    "code_area": {
+      "bytes": 51714016,
+      "compilation_units": 68293
+    },
+    "total_bytes": 110472720,
+    "image_heap": {
+      "bytes": 52428800,
+      "objects": {
+        "count": 549748
+      },
+      "resources": {
+        "bytes": 0,
+        "count": 112
+      }
+    }
+  },
+  "general_info": {
+    "c_compiler": "gcc (redhat, x86_64, 11.5.0)",
+    "name": "fpsot-psc-registry-app-0.1.0-SNAPSHOT-runner",
+    "java_version": "25.0.5.1+2-LTS",
+    "garbage_collector": "Serial GC",
+    "graal_compiler": {
+      "march": "compatibility",
+      "optimization_level": "2"
+    },
+    "vendor_version": "Mandrel-25.0.5.1-Final",
+    "graalvm_version": "Mandrel-25.0.5.1-Final"
+  },
+  "analysis_results": {
+    "types": {
+      "total": 29527,
+      "reflection": 8471,
+      "jni": 63,
+      "reachable": 26007
+    },
+    "methods": {
+      "foreign_upcalls": 0,
+      "foreign_downcalls": 0,
+      "total": 233556,
+      "reflection": 10473,
+      "jni": 55,
+      "reachable": 122432
+    },
+    "fields": {
+      "total": 62977,
+      "reflection": 1138,
+      "jni": 69,
+      "reachable": 34557
+    }
+  }
+}

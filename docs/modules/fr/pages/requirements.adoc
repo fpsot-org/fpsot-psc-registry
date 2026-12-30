@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+= Exigences et conformité
+:description: Les classes de conformité que revendique la capacité registre, les règles derrière chaque revendication et les limites connues de la v0.1.
+
+== Revendications de conformité
+
+[cols="2,1,3",options="header"]
+|===
+|Spécification |Classes |Preuve
+
+|Spécification FPSOT sur les registres 0.2.0, REG-002
+|`core`
+|Le vérificateur non modifié de la spécification réussit sur l’exportation de l’assemblage de référence, et ses 59 cas de mutation échouent.
+
+|Spécification FPSOT sur les capacités 0.1, CAP-003
+|`core`, `service`, `deployable`
+|Des essais JUnit ordinaires prouvent `core`, et la suite de l’assemblage de référence prouve `service` et `deployable` sur la JVM, en natif et en conteneur.
+|===
+
+`scripts/run-conformance.sh` prend le vérificateur au commit `becbbddc84d9862863d4c7833b23acdd86f4dbbd`, l’étiquette v0.2.0.
+Il vérifie le SHA-256 de chaque fichier de la spécification avant de les exécuter.
+Si `FPSOT_SPEC_REGISTRY` désigne un clone local, il lit les fichiers dans l’historique Git de ce clone, hors ligne.
+
+== Déclarations
+
+La capacité ne revendique aucun effet juridique, selon REG-003.
+La conformité n’affirme ni ne suggère qu’un registre satisfait à une loi.
+Elle ne donne à un extrait ni à un résultat de recherche aucune présomption juridique.
+Seul l’organisme qui tient un registre, avec ses conseillers juridiques, peut dire ce que sa loi demande.
+
+La capacité ne revendique aucun profil de la spécification sur le journal des enregistrements signés en v0.1.
+Le `SealAndLog` par défaut est un substitut d’essai, et ses points de contrôle ne portent aucune signature.
+
+Un déploiement intégré est une application Quarkus qui ajoute les blocs comme extensions Quarkus, selon CAP-506.
+La capacité ne prétend pas tourner intégrée dans un hôte qui n’est pas une application Quarkus.
+
+L’API doit se trouver derrière une couche d’authentification qui produit une `SecurityIdentity` de Quarkus.
+Cette couche peut être OIDC, le TLS mutuel ou une passerelle.
+La capacité tire l’acteur et ses rôles de cette identité, selon REG-025.
+La capacité ne livre aucun utilisateur ni mécanisme d’authentification, et la construction `prod` de l’assemblage n’en a aucun.
+Seule la construction d’essai de l’assemblage ajoute des utilisateurs fictifs, tirés d’un fichier de propriétés, avec l’authentification Basic.
+
+L’horloge d’essai n’est réglable que dans les constructions d’essai et de développement, selon TST-029.
+Une construction `prod` avec `fpsot.registry.clock=fixed` échoue, tout comme un démarrage de production avec cette valeur.
+
+== Limites connues de la v0.1
+
+La preuve du mode distant emploie un seul assemblage pour les deux modes.
+Le serveur est l’image d’essai du mode intégré, et la construction distante du même assemblage l’appelle.
+Cette construction distante garde le module d’exécution, inactif.
+CAP-507 demande qu’un assemblage distant laisse de côté le module d’exécution, et cette preuve ne montre pas cette disposition.
+
+Les clés d’assemblage de CAP-401 restent obligatoires en mode distant.
+Ce sont `quarkus.hibernate-orm.registry.packages` et la source de données `registry`.
+Sans la clé des paquets, les entités du module d’exécution rejoignent l’unité de persistance par défaut.
+
+Le document OpenAPI ne déclare aucune entrée `servers`, que demande API-019.
+Les enregistrements d’affaires n’ont pas le schéma de clés d’activité d’OBS-071.
+Le registre ne publie un point de contrôle que lorsqu’un client lit le journal.
+
+L’événement `state.changed` d’une destruction échoue au contrôle REG-102 du vérificateur de la spécification.
+L’événement suit REG-102, et le vérificateur lit la règle de façon plus étroite.
+L’exportation tient donc cinq événements à l’écart du vérificateur.
+Un essai vérifie ces cinq événements à part.
+Le xref:proof-of-concept.adoc[rapport de preuve de concept] donne les détails.

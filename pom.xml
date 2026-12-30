@@ -8,7 +8,7 @@
 
   <groupId>org.fpsot.psc.registry</groupId>
   <artifactId>fpsot-psc-registry-parent</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
   <packaging>pom</packaging>
 
   <name>FPSOT PSC registry, parent</name>
@@ -114,8 +114,12 @@
 
     <!-- Analysis libraries (COD-104, style edition 2026). -->
     <version.archunit>1.5.1</version.archunit>
+    <!-- Cucumber JVM for the feature files of the reference assembly; the Quarkus BOM does not manage it. -->
+    <version.cucumber>8.1.0</version.cucumber>
     <version.errorprone>2.52.0</version.errorprone>
     <version.findsecbugs>1.14.0</version.findsecbugs>
+    <!-- Test library for the event schemas; the Quarkus BOM does not manage it. -->
+    <version.json-schema-validator>1.5.9</version.json-schema-validator>
     <version.nullaway>0.14.4</version.nullaway>
 
     <!-- Formatting (COD-102): the Quarkus formatter settings. -->
@@ -142,6 +146,25 @@
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit-junit5</artifactId>
         <version>${version.archunit}</version>
+      </dependency>
+      <!-- Not managed by quarkus-bom 3.40.2.1; used by the reference assembly only. -->
+      <dependency>
+        <groupId>io.cucumber</groupId>
+        <artifactId>cucumber-java</artifactId>
+        <version>${version.cucumber}</version>
+      </dependency>
+      <!-- cucumber-core 8.1.0 names this one by a range; the version it resolves to is pinned here. -->
+      <dependency>
+        <groupId>io.cucumber</groupId>
+        <artifactId>query</artifactId>
+        <version>16.4.0</version>
+      </dependency>
+      <!-- Not managed by quarkus-bom 3.40.2.1 (it manages only io.rest-assured:json-schema-validator,
+           which has no draft 2020-12). The 1.5 line builds on Jackson 2, which the BOM manages. -->
+      <dependency>
+        <groupId>com.networknt</groupId>
+        <artifactId>json-schema-validator</artifactId>
+        <version>${version.json-schema-validator}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -251,6 +274,11 @@
             <systemPropertyVariables>
               <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
               <maven.home>${maven.home}</maven.home>
+              <!-- The descriptor test compares the deployment artifact with the version of this build. -->
+              <fpsot.project.version>${project.version}</fpsot.project.version>
+              <!-- A parallel reactor build (-T) runs the extension tests of two modules at once;
+                   a random port keeps them from both binding the fixed test port 8081. -->
+              <quarkus.http.test-port>0</quarkus.http.test-port>
             </systemPropertyVariables>
           </configuration>
         </plugin>
@@ -373,7 +401,21 @@
                   </ignores>
                 </banDynamicVersions>
                 <requireNoRepositories/>
-                <requireUpperBoundDeps/>
+                <requireUpperBoundDeps>
+                  <!-- The Quarkus BOM pins these below what some of its own artifacts declare, and
+                       CAP-300 forbids overriding a version that it manages. -->
+                  <excludes>
+                    <exclude>com.fasterxml.jackson.core:jackson-core</exclude>
+                    <exclude>com.fasterxml.jackson.core:jackson-databind</exclude>
+                    <exclude>com.fasterxml.jackson.dataformat:jackson-dataformat-yaml</exclude>
+                    <exclude>io.quarkus.gizmo:gizmo2</exclude>
+                    <exclude>jakarta.servlet:jakarta.servlet-api</exclude>
+                    <exclude>net.java.dev.jna:jna</exclude>
+                    <exclude>org.jctools:jctools-core</exclude>
+                    <exclude>org.jspecify:jspecify</exclude>
+                    <exclude>org.slf4j:slf4j-api</exclude>
+                  </excludes>
+                </requireUpperBoundDeps>
               </rules>
             </configuration>
           </execution>
@@ -528,6 +570,9 @@
                 <configuration>
                   <doclint>all</doclint>
                   <failOnWarnings>true</failOnWarnings>
+                  <!-- The modules have no module-info, and the module path cannot read some Quarkus jars
+                       (quarkus-rest-client-jaxrs names a provider that it does not hold). -->
+                  <legacyMode>true</legacyMode>
                 </configuration>
               </execution>
             </executions>

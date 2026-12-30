@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: Apache-2.0
+= Terminologie
+:description: Les termes que ces pages emploient, avec la spécification qui définit chacun.
+
+La base terminologique de FPSOT définit la plupart de ces termes.
+Les termes absents de cette base sont dans le fichier `TERMS-NEEDED.md` du dépôt.
+
+Capacité:: Ensemble versionné de modèles, de règles, de contrats et de logiciels pour une fonction du secteur public, selon CAP-001.
+
+Bloc:: Extension Quarkus ou module Java ordinaire d’une capacité, qu’un adoptant prend ou laisse.
+
+Port:: Interface Java du module d’API que mettent en œuvre un adaptateur local et un adaptateur distant.
+Ici, le port est `FilingService`.
+
+Type fournisseur:: Type public qu’un adoptant met en œuvre, comme `DecisionService`, selon CAP-207.
+
+Type consommateur:: Type public qu’un adoptant ne fait qu’appeler, comme `FilingView`.
+
+Voie de remplacement:: L’une des deux façons de remplacer une valeur par défaut, selon CAP-201.
+L’effacement emploie un bean ordinaire du même type, et la prise de relais une `@Alternative` avec une `@Priority`.
+
+Mode de déploiement:: `embedded` ou `remote`, choisi par la propriété de construction `fpsot.registry.mode`.
+
+Mode intégré:: Le registre tourne dans l’application Quarkus de l’organisme.
+
+Mode distant:: L’application appelle, par le module client, un registre qui tourne dans un autre processus.
+
+Assemblage de référence:: Le module `app`, qui compose chaque bloc pour les essais et n’est jamais un produit.
+
+Registre:: Liste qui fait foi de choses ou de personnes, qu’un organisme tient, comme les permis d’embarcation de plaisance.
+
+Déclaration:: Demande ou avis qu’un registre enregistre et ne modifie jamais.
+
+Trace de destruction:: Ce qu’une déclaration de destruction laisse à la place du contenu qu’elle détruit.
+
+Chaîne:: Suite des déclarations scellées d’un registre, chacune liée à la précédente.
+
+Journal de transparence:: Arbre de Merkle en ajout seul des cachets d’un registre, découpé en tranches annuelles.
+
+Point de contrôle:: Taille et empreinte racine d’une tranche du journal à un moment donné.
+
+Module de domaine:: Données publiées qui fixent les types de déclarations et les champs d’un domaine, comme la plaisance.
+
+Profil juridictionnel:: Données publiées qui fixent les règles d’une collectivité publique, comme `ca-qc`.
+
+Boîte d’envoi:: Table du schéma de la capacité où chaque événement attend un relais.
+
+Substitut d’essai:: Valeur par défaut qui se comporte comme le vrai service, pour les essais.
+Le cachet et le journal de la v0.1 en sont un.
+
+Horloge d’essai:: Horloge qu’une construction d’essai règle à la main, selon TST-029.

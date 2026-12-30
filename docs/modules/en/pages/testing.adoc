@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+= Testing
+:description: The test layers of the registry capability and the commands that run them.
+
+== Layers
+
+[cols="2,3,2",options="header"]
+|===
+|Layer |What it proves |Where
+
+|Plain JUnit
+|The model, the replay, the canonical form, the chain check and the ports, with no Quarkus: the class `core`
+|`model`, `rules`, `api`
+
+|`QuarkusExtensionTest`
+|The override routes, the tie, the missing provider, the mode, the configuration checks and the native registration
+|`deployment`
+
+|`@QuarkusIntegrationTest`
+|Composition, two schemas, two OpenAPI documents, idempotency, the outbox relay, health and metrics, both modes
+|`app`
+
+|Cucumber
+|The scenarios of the capability and of the pleasure-craft register, in English and in French
+|`app/src/test/resources/features/`
+
+|Conformance
+|The checker of the registry specification on the export of the assembly
+|`scripts/run-conformance.sh`
+|===
+
+Each scenario carries the tag of the rule that it proves, such as `@CAP-201`.
+The English and the French feature files carry the same tags in the same order.
+
+== Commands
+
+The full build runs every test except the remote ones:
+
+[source,shell]
+----
+./mvnw -B -T 8 verify
+----
+
+The proof of the two modes takes two builds of the reference assembly:
+
+[source,shell]
+----
+./mvnw -B -T 8 -pl app -am verify -Ppodman -Dquarkus.container-image.build=true
+./mvnw -B -T 8 -pl app -am verify -Dfpsot.app.mode=remote
+----
+
+The native run uses the same suite against the executable:
+
+[source,shell]
+----
+./mvnw -B -T 1 -pl app -am verify -Dnative -Ppodman -Dquarkus.container-image.build=false
+----
+
+The native profile caps `native-image` at eight threads and 6 GB, a cap for shared build hosts.
+
+== The test build and its fixtures
+
+The Maven profile `it` of the assembly builds the `test` profile of Quarkus.
+It is active unless `skipITs` is `true`.
+That build holds two fixtures under `/registry/test/`: `clock` sets the test clock and `salts` reads the salts.
+Each fixture answers 404 unless the run time sets `fpsot.app.fixtures=true`.
+A `prod` build, made with `-DskipITs`, holds no fixture at all.
+
+The test clock implements TST-029.
+A test build sets `fpsot.registry.clock=fixed` and `fpsot.registry.clock-fixed-at`.
+Each step of a test then moves the clock to the instant of the fixture.
+
+== Composition with a second capability
+
+The assembly holds the synthetic capability `notice`, under CAP-902.
+It owns the schema `notice`, the prefix `fpsot.notice` and the path `/notice/v1/periods`.
+It counts the filings of a period through `FilingService`, in either mode.
+`DescriptorsTest` checks that each capability declares its own configuration prefix.
