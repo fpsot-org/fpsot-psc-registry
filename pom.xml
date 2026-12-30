@@ -101,7 +101,7 @@
     <version.impsort.plugin>1.13.0</version.impsort.plugin>
     <version.install.plugin>3.2.0</version.install.plugin>
     <version.jandex.plugin>3.6.1</version.jandex.plugin>
-    <version.japicmp.plugin>0.27.0</version.japicmp.plugin>
+    <version.japicmp.plugin>1.0.0</version.japicmp.plugin>
     <version.jar.plugin>3.5.1</version.jar.plugin>
     <version.javadoc.plugin>3.12.0</version.javadoc.plugin>
     <version.resources.plugin>3.5.0</version.resources.plugin>
