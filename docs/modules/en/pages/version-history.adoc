@@ -10,7 +10,7 @@ A breaking change carries the mark *BREAKING* there, under CAP-801.
 |Version |Date |Quarkus stream |Security fixes until |Change
 
 |0.1.0
-|Unreleased
+|2026-12-30
 |3.40
 |2027-09-30
 |First release, and the proof of concept of the capability specification.

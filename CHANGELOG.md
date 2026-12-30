@@ -8,8 +8,9 @@ A security fix is listed under a `Security` heading with the identifier of its a
 
 ## [Unreleased]
 
-The content of the first release, 0.1.0, on the Quarkus 3.40 stream, and the proof of concept of the capability specification.
-The release turns this section into `[0.1.0]` with its date.
+## [0.1.0] - 2026-12-30
+
+The first release, on the Quarkus 3.40 stream, and the proof of concept of the capability specification.
 
 ### Added
 
@@ -69,4 +70,5 @@ They are not part of the proof-of-concept demonstrations.
 - The aggregate SBOM in CycloneDX 1.7, under CAP-701. `cyclonedx-maven-plugin` 2.9.3 writes version 1.6.
 - The registry specification patch list: the `state.changed` event of a destruction fails the REG-102 check of the checker, the CloudEvents `source` of the fixture omits the base path, and the allowed payment and review transitions of REG-024.
 
-[Unreleased]: https://github.com/fpsot-org/fpsot-psc-registry/commits/main
+[Unreleased]: https://github.com/fpsot-org/fpsot-psc-registry/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/fpsot-org/fpsot-psc-registry/releases/tag/v0.1.0

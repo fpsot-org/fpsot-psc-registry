@@ -10,7 +10,7 @@ Un changement incompatible y porte la marque *BREAKING*, selon CAP-801.
 |Version |Date |Flux Quarkus |Corrections de sécurité jusqu’au |Changement
 
 |0.1.0
-|Non publiée
+|2026-12-30
 |3.40
 |2027-09-30
 |Première version, et preuve de concept de la spécification sur les capacités.

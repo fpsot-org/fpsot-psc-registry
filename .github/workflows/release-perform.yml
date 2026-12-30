@@ -53,7 +53,9 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version="$(bash scripts/check-release-version.sh | tail -n 1)"
+          set -o pipefail
+          bash scripts/check-release-version.sh | tee release-version.txt
+          version="$(tail -n 1 release-version.txt)"
           if [ "v$version" != "$TAG" ]; then
             echo "::error::The POMs carry $version, the tag is $TAG."
             exit 1

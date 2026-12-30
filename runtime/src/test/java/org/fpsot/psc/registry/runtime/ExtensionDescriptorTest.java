@@ -22,7 +22,9 @@ class ExtensionDescriptorTest {
             p.load(in);
         }
         assertEquals("org.fpsot.psc.registry", p.getProperty("provides-capabilities"));
-        assertEquals("org.fpsot.psc.registry:fpsot-psc-registry-deployment:0.1.0-SNAPSHOT",
+        String version = System.getProperty("fpsot.project.version");
+        assertNotNull(version, "the surefire configuration passes the project version");
+        assertEquals("org.fpsot.psc.registry:fpsot-psc-registry-deployment:" + version,
                 p.getProperty("deployment-artifact"));
     }
 

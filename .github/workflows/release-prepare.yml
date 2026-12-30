@@ -29,7 +29,9 @@ jobs:
         env:
           SHA: ${{ github.sha }}
         run: |
-          version="$(bash scripts/check-release-version.sh | tail -n 1)"
+          set -o pipefail
+          bash scripts/check-release-version.sh | tee release-version.txt
+          version="$(tail -n 1 release-version.txt)"
           if [ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
             echo "::error::The tag v$version exists already."
             exit 1

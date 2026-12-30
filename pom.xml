@@ -8,7 +8,7 @@
 
   <groupId>org.fpsot.psc.registry</groupId>
   <artifactId>fpsot-psc-registry-parent</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
   <packaging>pom</packaging>
 
   <name>FPSOT PSC registry, parent</name>
@@ -274,6 +274,8 @@
             <systemPropertyVariables>
               <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
               <maven.home>${maven.home}</maven.home>
+              <!-- The descriptor test compares the deployment artifact with the version of this build. -->
+              <fpsot.project.version>${project.version}</fpsot.project.version>
               <!-- A parallel reactor build (-T) runs the extension tests of two modules at once;
                    a random port keeps them from both binding the fixed test port 8081. -->
               <quarkus.http.test-port>0</quarkus.http.test-port>
