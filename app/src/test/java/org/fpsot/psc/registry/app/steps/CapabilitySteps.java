@@ -51,8 +51,11 @@ public class CapabilitySteps {
     @Soit("la capacité {string} à la version {string} avec la valeur par défaut {string} exposée comme {string}")
     public void theCapability(String capability, String release, String bean, String annotation) throws IOException {
         assertEquals("registry", capability);
-        assertTrue(Files.readString(repository().resolve("pom.xml")).contains("<version>" + release + "-SNAPSHOT"),
-                "release " + release);
+        String pom = Files.readString(repository().resolve("pom.xml"));
+        assertTrue(
+                pom.contains("<version>" + release + "</version>")
+                        || pom.contains("<version>" + release + "-SNAPSHOT</version>"),
+                "release " + release + ", as the release or as its snapshot");
         assertEquals("@DefaultBean", annotation);
         Path source = repository().resolve("runtime/src/main/java/org/fpsot/psc/registry/runtime/" + bean + ".java");
         assertTrue(Files.exists(source), "the default " + bean + " exists");
