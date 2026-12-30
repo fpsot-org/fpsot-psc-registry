@@ -201,8 +201,10 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      # The Cucumber scenarios read the Surefire reports of the deployment module (CAP-402, CAP-404),
+      # so the upstream unit tests run here too; only the integration tests wait for the matrix step.
       - name: Build the modules of the assembly
-        run: ./mvnw -T 8 -pl app -am install -Dno-format -DskipTests -DskipITs
+        run: ./mvnw -T 8 -pl app -am install -Dno-format -DskipITs
       - name: Integration tests on PostgreSQL ${{ matrix.postgres }}
         env:
           IMAGE: ${{ matrix.image }}

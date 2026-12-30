@@ -274,6 +274,9 @@
             <systemPropertyVariables>
               <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
               <maven.home>${maven.home}</maven.home>
+              <!-- A parallel reactor build (-T) runs the extension tests of two modules at once;
+                   a random port keeps them from both binding the fixed test port 8081. -->
+              <quarkus.http.test-port>0</quarkus.http.test-port>
             </systemPropertyVariables>
           </configuration>
         </plugin>
