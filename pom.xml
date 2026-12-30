@@ -76,7 +76,7 @@
     <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
     <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
     <quarkus.platform.version>3.40.2.1</quarkus.platform.version>
-    <quarkus.version>${quarkus.platform.version}</quarkus.version>
+    <quarkus.version>4.0.2.1</quarkus.version>
 
     <!-- No fpsot.native.since or fpsot.native here: Maven properties inherit, and CAP-603 wants
          the declaration in the POM of each module. -->
