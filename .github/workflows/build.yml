@@ -75,7 +75,7 @@ jobs:
       - name: Declared dependencies (report)
         if: matrix.java == '25'
         run: ./mvnw -T 8 test-compile dependency:analyze-only -Dno-format -DfailOnWarning=false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: matrix.java == '25'
         with:
           go-version-file: tools/bomcheck/go.mod
@@ -98,7 +98,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/${{ matrix.tool }}/go.mod
           cache: false
@@ -280,7 +280,7 @@ jobs:
           python-version: '3.12'
       - run: pip install --quiet pyyaml==6.0.3
       - run: python3 -I scripts/check-matrix.py
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/matrixgen/go.mod
           cache: false
@@ -304,7 +304,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.4'
           cache: false
@@ -344,7 +344,7 @@ jobs:
         run: |
           ./mvnw -T 8 -Pdocs -pl docs -am package -Dno-format -DskipTests -DskipITs
           git diff --exit-code -- docs/modules/ROOT/partials/config
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: .fpsot-tools/tools/go.mod
           cache: false
